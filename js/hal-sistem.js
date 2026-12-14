@@ -8,6 +8,216 @@
   var STL = { ok: ['Berhasil', 'ok'], berhasil: ['Berhasil', 'ok'], sebagian: ['Sebagian', 'warn'], gagal: ['Gagal', 'bahaya'], lewati: ['Dilewati', 'abu'], tab_tidak_ada: ['Tab tidak ada', 'warn'] };
   function pilLog(s) { var x = STL[s] || [s, 'abu']; return '<span class="pil kecil ' + x[1] + '">' + e(x[0]) + '</span>'; }
 
+  /* ================= Templat susunan kolom tiap sumber data =================
+     Judul kolom di bawah ini disalin dari berkas client yang sekarang dipakai, jadi
+     templat dan pembaca di aplikasi tidak bisa berbeda. "wajib" = tanpa kolom itu
+     barisnya dilewati; alias = ejaan lain yang juga dikenali aplikasi. */
+  function P(judul, isi) { return [[judul], []].concat(isi); }
+  function tabelPetunjuk(baris) { return [['Kolom', 'Wajib?', 'Arti & contoh isi', 'Ejaan lain yang dikenali']].concat(baris); }
+  var UMUM = [
+    ['Aturan umum untuk semua sumber:'],
+    ['· Berkas harus berbentuk Google Sheets, bukan .xlsx yang diunggah ke Drive.'],
+    ['· Akun Google pemilik aplikasi minimal punya akses Lihat. Aplikasi hanya membaca, tidak pernah menulis.'],
+    ['· Nama tab boleh berbeda huruf besar/kecil dan boleh ada spasi berlebih.'],
+    ['· Urutan kolom bebas; yang dicocokkan nama judulnya, bukan posisinya.'],
+    ['· Judul kolom boleh di baris berapa pun di bagian atas; aplikasi mencarinya sendiri.'],
+    ['· Baris kosong dan baris berisi tanda hubung ("-") dilewati.'],
+    ['· Tanggal boleh 05/01/2027, 5-Jan-27, atau tanggal asli Google Sheets.']
+  ];
+  var KOL_TX = [['NO', '', 'Nomor urut baris', 'Nomor'], ['TANGGAL', 'ya', 'Tanggal transaksi', 'Tgl'],
+    ['Kode Baru', '', 'Kode material ERP', 'Item Number / Kode Barang / Kode'], ['NAMA BARANG', 'ya', 'Nama material', 'Nama'],
+    ['JUMLAH', 'ya', 'Angka, boleh desimal', 'Qty'], ['SATUAN', '', 'Botol, Bag, L, mL, buah…', 'Unit'],
+    ['NO GIN', '', 'Nomor GIN / ARR', 'GIN'], ['BATCH', '', 'Nomor batch atau lot', 'Lot'],
+    ['LOKASI', '', 'Kode gudang/ruangan, mis. 36L1KP311', ''], ['LETAK RAK', '', 'Kode rak, mis. A.1.1.1', 'Rak'],
+    ['KONFIRMASI EMAIL', '', 'Opsional', 'Konfirmasi'], ['KETERANGAN KEBUTUHAN', '', 'Opsional', 'Keterangan'],
+    ['Item Group', '', 'Opsional', ''], ['Movement', '', 'Opsional', ''], ['Project', '', 'Nama project pemakai; sangat membantu penautan', 'Proyek']];
+  var TEMPLAT = [
+    {
+      tombol: 'Templat 1 · Jadwal & Project', berkas: 'Templat 1 - Jadwal dan Project.xlsx',
+      lembar: function () {
+        var hari = [], isi = ['', '', ''];
+        for (var i = 1; i <= 31; i++) { hari.push(i); }
+        var baris1 = ['Aktivitas', 'Mulai', 'Selesai', 'Januari 2027'];
+        for (var j = 1; j < 31; j++) baris1.push('');
+        baris1.push('Februari 2027');
+        var baris2 = isi.concat(hari).concat([1, 2, 3, 4, 5]);
+        function po(label, mulai, selesai, tahap) { var r = [label, mulai, selesai]; for (var k = 0; k < 36; k++) r.push(tahap[k] || ''); return r; }
+        function mat(nama, angka) { var r = [nama, '', '']; for (var k = 0; k < 36; k++) r.push(angka[k] || ''); return r; }
+        var t1 = []; t1[7] = 'R'; t1[12] = 'P1'; t1[17] = 'P2'; t1[22] = 'P3'; t1[27] = 'P4'; t1[32] = 'P5';
+        var t2 = []; t2[14] = 'R'; t2[19] = 'P1'; t2[24] = 'P2'; t2[29] = 'P3'; t2[34] = 'P4';
+        var m1 = []; m1[7] = 2; m1[12] = 4; m1[17] = 4; m1[14] = 2; m1[19] = 4;
+        var m2 = []; m2[7] = 10; m2[22] = 6; m2[24] = 6;
+        return {
+          PETUNJUK: P('TEMPLAT 1 — SPREADSHEET JADWAL & PROJECT', [
+            ['Satu tab per project. Nama tab yang dibaca aplikasi:'],
+            ['· diawali "Jadwal" — mis. Jadwal nOPV1 Tambahan Gd 36'],
+            ['· diawali "Project" — mis. Project 4 Gd 43 Lt.3'],
+            ['· diawali "Arsip" atau "Selesai" — project yang sudah ditutup'],
+            ['· tab bernama "Detail Jadwal" untuk agenda harian'],
+            ['Akhiran "Gd 36" / "Gd 43 Lt.3" dipakai menebak gedung project.'], [],
+            ['Susunan tiap tab jadwal (lihat lembar contoh):'],
+            ['Baris 1', 'Aktivitas | Mulai | Selesai, lalu nama bulan di kolom tanggal pertama bulan itu'],
+            ['Baris 2', 'Angka tanggal 1..31 untuk tiap kolom'],
+            ['Baris PO', 'Nama Production Order di kolom Aktivitas; kode tahap di kolom tanggalnya'],
+            ['Kode tahap', 'R, P1, P2, P3, P4, P5, I, H — hanya kode ini yang dianggap tahap'],
+            ['Penanda', 'Satu baris berisi hanya kata RawMat atau MEDIA membuka blok kebutuhan material'],
+            ['Baris material', 'Nama material di kolom Aktivitas; jumlah kebutuhan di kolom tanggalnya'],
+            ['Kolom Total', 'Boleh ada; tidak ikut dihitung'], [],
+            ['Penting: tiap kolom tanggal dipetakan ke batch yang punya tahap di tanggal itu.'],
+            ['Bila satu hari dipakai beberapa batch sekaligus, angkanya dicatat sebagai "gabungan"'],
+            ['dan tidak dibagi sendiri oleh aplikasi.'], []
+          ].concat(UMUM)),
+          'Jadwal Contoh Gd 36': [baris1, baris2,
+            po('nPOL1 B0127 CT-T', '08/01/2027', '12/02/2027', t1),
+            po('nPOL1 B0227 CT-T', '15/01/2027', '19/02/2027', t2),
+            [], ['RawMat'], mat('CF1', m2), mat('TC75', m1), [], ['MEDIA'], mat('DME 1L', m1), mat('NaHCO3', m2)],
+          'Detail Jadwal': [['Tanggal', 'Gedung', 'Kegiatan', 'Kode Batch', 'Personil'],
+            ['08/01/2027', 'Gd 36 Lt.1', 'Preparasi media', 'nPOL1 B0127 CT-T', 'Tim A'],
+            ['15/01/2027', 'Gd 36 Lt.1', 'Revalidasi Media Transfer', '', 'Tim B']]
+        };
+      }
+    },
+    {
+      tombol: 'Templat 2 · Transaksi & Pengadaan', berkas: 'Templat 2 - Transaksi dan Pengadaan.xlsx',
+      lembar: function () {
+        var ctxKeluar = ['1', '09/12/2026', 'PBM-RM-0102', 'DME 1L', '10', 'Botol', 'ARR-069647.23.002', '1376416', '36L1KP311', 'A.1.1.1', '', 'Preparasi B0127', '', 'Issue', 'nOPV1 Tambahan'];
+        return {
+          PETUNJUK: P('TEMPLAT 2 — SPREADSHEET TRANSAKSI & PENGADAAN HARIAN', [
+            ['Nama tab yang dicari aplikasi (huruf besar/kecil bebas):'],
+            ['Transaksi Material Keluar …', 'barang keluar RawMat'],
+            ['Transaksi Barang Masuk … RAW', 'barang masuk RawMat'],
+            ['TRANSAKSI PENGELUARAN MEDIUM', 'medium keluar (salah ketik "TRANSASKSI" tetap dikenali)'],
+            ['TRANSAKSI MEDIUM MASUK', 'medium masuk'],
+            ['Transfer Material Masuk …', 'Item Request'],
+            ['PR', 'Purchase Request'],
+            ['Grant', 'Grant / hibah'],
+            ['Sheet7', 'Persediaan ERP'],
+            ['Saldo Raw Mat', 'Saldo cepat (opsional)'], [],
+            ['Bila nama tab berbeda, isi "Alias nama tab (JSON)" di Koneksi & Sinkron, mis.'],
+            ['{"keluar_medium":"NAMA TAB ANDA"}'], [],
+            ['Kolom tab Keluar / Masuk / Medium:'], []
+          ].concat(tabelPetunjuk(KOL_TX)).concat([[]]).concat(UMUM)),
+          'Transaksi Material Keluar 2026': [KOL_TX.map(function (k) { return k[0]; }), ctxKeluar],
+          'TRANSAKSI BARANG MASUK 2026 RAW': [['NO', 'TANGGAL', 'ITEM NUMBER', 'NAMA BARANG', 'JUMLAH', 'SATUAN', 'NO GIN', 'BATCH', 'LOKASI', 'LETAK RAK', 'KONFIRMASI EMAIL'],
+            ['1', '23/09/2026', 'PBM-RM-0102', 'DME 1L', '24', 'Botol', 'ARR-069647.23.002', '1376416', '36L1KP311', 'A.1.1.1', '']],
+          'TRANSASKSI PENGELUARAN MEDIUM': [['NO', 'TANGGAL', 'NAMA BARANG', 'JUMLAH', 'SATUAN', 'NO GIN', 'BATCH', 'LOKASI', 'LETAK RAK', 'KONFIRMASI EMAIL'],
+            ['1', '09/12/2026', 'Medium DME', '4', 'Bag', '', '', '36L1KP311', '', '']],
+          'TRANSAKSI MEDIUM MASUK': [['NO', 'TANGGAL', 'NAMA BARANG', 'JUMLAH', 'SATUAN', 'NO GIN', 'BATCH', 'LOKASI', 'LETAK RAK', 'KONFIRMASI EMAIL'],
+            ['1', '01/12/2026', 'Medium DME', '6', 'Bag', '', '', '36L1KP311', '', '']],
+          'Transfer Material Masuk 2026': [['No', 'Status', 'Jenis Item Request', 'Kode Barang', 'Nama Barang', 'Kebutuhan User', 'Item Request Number', 'Tanggal Submit ERP', 'Journal Number', 'Item Group', 'Item Journal', 'Tanggal Penerimaan', 'Jumlah Penerimaan', 'Project'],
+            ['1', 'Diterima', 'Reguler', 'PBM-RM-0102', 'DME 1L', 'Preparasi B0127', 'IR-2026-001', '27/12/2026', 'JRN-001', '', '', '29/12/2026', '24', 'nOPV1 Tambahan']],
+          PR: [['No', 'RKAP/ non RKAP', 'Tahun', 'Tanggal Pengajuan', 'Kode Barang', 'Nama Barang', 'Kebutuhan User', 'PR', 'PO', 'ETA', 'Status', 'Note'],
+            ['1', 'RKAP', '2026', '01/12/2026', 'PBM-RM-0102', 'DME 1L', 'Stok pengaman', 'PR-001', 'PO-001', '20/01/2027', 'Proses', '']],
+          Grant: [['No', 'Kode Barang', 'Nama Barang', 'Jumlah', 'Item request', 'Tanggal'],
+            ['1', 'PBM-RM-0102', 'DME 1L', '5', 'IR-2026-001', '15/12/2026']],
+          Sheet7: [[], [], ['Item group', 'Item number', 'Item Number Ax', 'Product name', 'Inventory unit', 'Warehouse', 'Unit Upload', 'Batch number', 'Location', 'On-hand quantity', 'Saldo 31 Des 2025', 'Saldo SO 10 Maret 2026', 'Tanggal Pemakaian', 'Jumlah'],
+            ['RM', 'PBM-RM-0102', '', 'DME 1L', 'Botol', 'WH.36.L1', '', '1376416', 'A.1.1.1', '120', '', '', '', '']]
+        };
+      }
+    },
+    {
+      tombol: 'Templat 3 · Stok Opname', berkas: 'Templat 3 - Stok Opname bulanan.xlsx',
+      lembar: function () {
+        var head = ['NO.', 'TANGGAL STOCK OPNAME', 'KODE GUDANG', 'KODE LOKASI RAK', 'KODE ITEM LAMA', 'KODE ITEM BARU*', 'NAMA ITEM LAMA', 'NO GIN', 'NO BATCH', 'EXPIRED DATE', 'JUMLAH (QTY)', 'SATUAN', '', 'MOVEMENT ERP'];
+        return {
+          PETUNJUK: P('TEMPLAT 3 — SPREADSHEET STOK OPNAME BULANAN', [
+            ['Satu tab per bulan. Nama tab harus "<Bulan> <Tahun>", mis. NOVEMBER 2026 atau Oktober 2026.'],
+            ['Aplikasi membaca tab bulan TERBARU saja.'],
+            ['Hasilnya tidak langsung menjadi stok; ditinjau dulu di menu Stok Opname.'],
+            ['Rumus yang dipakai: stok = stok opname terakhir + barang masuk − barang keluar sesudah tanggal opname.'], [],
+            ['Baris yang hanya mengisi kolom pertama dianggap nama ruangan, mis. COLDROOM P-310.'], []
+          ].concat(tabelPetunjuk([
+            ['NO.', '', 'Nomor urut', ''],
+            ['TANGGAL STOCK OPNAME', 'ya', 'Tanggal hitung fisik', 'Tanggal Opname / Tanggal / Tgl'],
+            ['KODE GUDANG', '', 'Nama ruangan/gudang; dipakai menebak gedung', 'Gudang / Warehouse'],
+            ['KODE LOKASI RAK', '', 'Kode rak, mis. A.1.1.1', 'Lokasi Rak / Rak'],
+            ['KODE ITEM LAMA', '', 'Kode lama; dipakai bila kode baru belum terpeta', 'Kode Lama'],
+            ['KODE ITEM BARU*', '', 'Kode ERP yang berlaku', 'Kode Item / Item Number / Kode'],
+            ['NAMA ITEM LAMA', 'ya', 'Nama item', 'Nama Item / Nama Barang / Product Name'],
+            ['NO GIN', '', 'Nomor ARR bila ada; dipakai sebagai nomor ARR stok', 'GIN'],
+            ['NO BATCH', '', 'Nomor batch', 'Batch / ARR'],
+            ['EXPIRED DATE', '', 'Opsional', 'Expired / Kedaluwarsa'],
+            ['JUMLAH (QTY)', 'ya', 'Hasil hitung fisik', 'Jumlah / Qty'],
+            ['SATUAN', '', 'buah, Botol, Bag…', 'Unit'],
+            ['MOVEMENT ERP', '', 'Opsional', 'Movement']
+          ])).concat([[],
+            ['Catatan penting:'],
+            ['· Jangan memakai rumus =AI(...) untuk mengisi nama item. Hasilnya bukan nama sebenarnya,'],
+            ['  dan baris itu dilewati aplikasi.'],
+            ['· Item harus sudah terdaftar di Material & Stok (atau punya alias) agar bisa jadi stok awal.'], []
+          ]).concat(UMUM)),
+          'NOVEMBER 2026': [['STOCK OPNAME PBVM NOVEMBER TAHUN 2026'], [], [], head,
+            ['COLDROOM P-310'],
+            [1, '18/11/2026', 'Cooldroom P-310', 'A.1.1.1', 'B2194', 'B.012.0001.01', 'PETG SQUARE MEDIA BOTTLE 60 ml', 'ARR-069647.23.002', '1376416', '20/06/2028', 384, 'buah', '', 'OK'],
+            [2, '18/11/2026', 'Cooldroom P-310', 'A.1.2.1', 'B2195', 'B.012.0002.01', 'DME 1L', 'ARR-069648.23.001', '1376417', '20/11/2027', 120, 'Botol', '', 'OK'],
+            ['KORIDOR P-311'],
+            [3, '18/11/2026', 'KORIDOR .P-311', 'B.1.1.1', 'B2196', 'B.012.0003.01', 'NaHCO3', '', '1376418', '', 40, 'Bag', '', 'OK']]
+        };
+      }
+    },
+    {
+      tombol: 'Templat 4 · Pemesanan Medium', berkas: 'Templat 4 - Form Pemesanan Media bulanan.xlsx',
+      lembar: function () {
+        var head = ['No.', 'Tgl. Pengambilan', 'Kode Media', 'Nama Media', 'Jenis Kemasan', 'Volume', 'Satuan', 'Jumlah', 'Total Volume', 'No batch Produksi', 'Keterangan', 'Departemen'];
+        var kepala = function (judulBatch) {
+          return [['FORM PEMESANAN MEDIA'], ['PBVM Gedung 36'], [],
+            ['', 'Nama User', 'Asteria Irena'], ['', 'Nama Manajer', 'Eko Budhi Rohmana'],
+            ['', 'Seksi/Bagian', 'Produksi'], ['', 'Fasilitas/Gedung', 'PBVM Gedung 36'], [],
+            head.slice(0, 9).concat([judulBatch], head.slice(10))];
+        };
+        return {
+          PETUNJUK: P('TEMPLAT 4 — FORM PEMESANAN MEDIA (BULANAN)', [
+            ['Satu berkas per bulan. Lembar yang dibaca aplikasi:'],
+            ['Permintaan Media', 'pemesanan media untuk produksi (wajib)'],
+            ['Media Validasi', 'pemesanan media untuk validasi aseptis (opsional)'],
+            ['LIST MEDIA', 'katalog kode media: kode, nama, kemasan, volume, satuan (wajib)'],
+            ['Lembar lain dan lembar tersembunyi tidak dibaca.'], [],
+            ['Baris 4-7 berisi metadata: Nama User, Nama Manajer, Seksi/Bagian, Fasilitas/Gedung.'],
+            ['Judul kolom ada di sekitar baris 9; data mulai di bawahnya.'], []
+          ].concat(tabelPetunjuk([
+            ['No.', '', 'Nomor urut', ''],
+            ['Tgl. Pengambilan', 'ya', 'Tanggal media diambil; menentukan bulan impor', 'Tanggal Pengambilan / Tgl'],
+            ['Kode Media', 'ya', 'Kode dari LIST MEDIA, mis. M01DME0000I002', ''],
+            ['Nama Media', '', 'Diisi otomatis dari katalog bila kosong', ''],
+            ['Jenis Kemasan', 'ya', 'Mis. BAG 20L, BOTOL 1L, Botol PE 50ml', ''],
+            ['Volume', '', 'Isi per kemasan; bila kosong diambil dari LIST MEDIA', ''],
+            ['Satuan', '', 'L atau mL', ''],
+            ['Jumlah', 'ya', 'Banyaknya kemasan', ''],
+            ['Total Volume', '', 'TIDAK DIBACA — dihitung ulang Volume x Jumlah', ''],
+            ['No batch Produksi', '', 'Boleh rentang, mis. nPOL1 B0127 CT-T sd nPOL1 B0527 CT-T', 'No Batch'],
+            ['Keterangan', '', 'Opsional', ''],
+            ['Departemen', '', 'Opsional', '']
+          ])).concat([[],
+            ['Catatan penting:'],
+            ['· Kolom Total Volume di berkas sengaja tidak dibaca karena sering berisi #REF! atau nomor batch.'],
+            ['  Aplikasi selalu menghitung ulang Volume x Jumlah.'],
+            ['· Bila nama kemasan menyebut ml (mis. Botol PE 50ml) tetapi Satuan tertulis L,'],
+            ['  aplikasi membaca satuannya sebagai mL dan menandainya di pratinjau.'],
+            ['· Satu kode + kemasan sebaiknya muncul sekali saja di LIST MEDIA. Bila ada dua baris'],
+            ['  dengan volume berbeda, yang pertama dipakai dan selisihnya dilaporkan.'],
+            ['· Impor ulang untuk bulan yang sama menimpa data bulan itu; item yang sudah dipesan'],
+            ['  atau diterima tetap dipertahankan.'], []
+          ]).concat(UMUM)),
+          'Permintaan Media': kepala('No batch Produksi').concat([
+            [1, '05/01/2027', 'M01DME0000I002', 'DME', 'BAG 20L', 20, 'L', 29, '', 'nPOL1 B0127 CT-T', '', 'Produksi'],
+            [2, '05/01/2027', 'M01DME0000I003', 'DME', 'BOTOL 1L', 1, 'L', 10, '', 'nPOL1 B0127 CT-T sd nPOL1 B0527 CT-T', '', 'Produksi']
+          ]),
+          'Media Validasi': kepala('No. Batch Validasi Aseptis').concat([
+            [1, '19-01-27', 'M05MAV0000I015', 'Media Validasi Aseptis', 'Botol PE 50ml', 50, 'L', 2, '', 'VAL-0127', 'Satuan L di sini dibaca sebagai mL', 'QC']
+          ]),
+          'LIST MEDIA': [['KATALOG MEDIA'], [], [], ['NO', 'KODE', 'NAMA MEDIA', 'Jenis Kemasan', 'Keterangan', 'Volume', 'Satuan'],
+            [1, 'M01DME0000I002', 'DME', 'BAG 20L', '', 20, 'L'],
+            [2, 'M01DME0000I003', 'DME', 'BOTOL 1L', '', 1, 'L'],
+            [3, 'M05MAV0000I015', 'Media Validasi Aseptis', 'Botol PE 50ml', '', '', 'L']]
+        };
+      }
+    }
+  ];
+  function unduhTemplat(i) {
+    var t = TEMPLAT[i]; if (!t) return Promise.resolve();
+    return UIX.XL.unduh(t.berkas, t.lembar()).then(function () { UI.toast('Templat diunduh. Buka lembar PETUNJUK lebih dulu.', 'ok', { durasi: 6000 }); });
+  }
+
   /* ================= Sinkron sekarang (dipakai Dashboard & Koneksi) ================= */
   W.HAL.sinkronSekarang = function (btn, dry) {
     if (!UIX.bolehTulis()) return UI.toast('Peran Anda hanya membaca. Sinkron dijalankan Operator atau Admin.', 'warn');
@@ -56,11 +266,18 @@
           { label: 'Status', render: function (r) { return pilLog(r.status); } }, { label: 'Dibaca', n: 1, k: 'baris_dibaca' }, { label: 'Baru', n: 1, k: 'baru' }, { label: 'Berubah', n: 1, k: 'berubah' }, { label: 'Hilang', n: 1, k: 'hilang' }, { label: 'Kembali', n: 1, k: 'kembali' },
           { label: 'Durasi', n: 1, render: function (r) { return F.n((+r.durasi_ms || 0) / 1000, 1) + ' dtk'; } }] }).set(d.log);
         ctx.aksi({
+          templat: function (b) { UI.kerja(b, function () { return unduhTemplat(+b.dataset.t); }).catch(function () { }); },
           sinkron: function (b) { W.HAL.sinkronSekarang(b, false); }, pindai: function (b) { W.HAL.sinkronSekarang(b, true); },
           golive: function () { gantiMode('golive', d); }, trial: function () { gantiMode('trial', d); },
           sumber: function (b) {
             var f = ctx.el.querySelector('[data-form-sumber]'), nilai = { id_sumber_transaksi: f.idt.value.trim(), id_sumber_jadwal: f.idj.value.trim(), id_sumber_opname: f.ido.value.trim(), id_sumber_medium: f.idm.value.trim(), tahun_data: f.th.value.trim(), alias_tab: f.alias.value.trim() };
-            UI.kerja(b, function () { return T('setting.simpan', { nilai: nilai, alasan: 'Sumber data diperbarui' }, { sesudah: [['koneksi.data', {}]] }); }, { form: f }).then(function (r) { UI.toast(r.n ? 'Sumber data disimpan. Jalankan sinkron untuk membaca ulang.' : 'Tidak ada perubahan.', r.n ? 'ok' : 'info', r.n ? { aksi: { label: 'Sinkron', fn: function () { W.HAL.sinkronSekarang(null, false); } } } : {}); if (r.n) MR.Router.muatUlang(); }).catch(function () { });
+            UI.kerja(b, function () { return T('setting.simpan', { nilai: nilai, alasan: 'Sumber data diperbarui' }, { sesudah: [['koneksi.data', {}]] }); }, { form: f }).then(function (r) {
+              /* Backend lama diam-diam membuang kunci yang belum dikenalnya — sekarang dilaporkan. */
+              var tolak = (r.ditolak || []).filter(function (k) { return k.indexOf('id_sumber_') === 0; });
+              if (tolak.length) UI.toast('Backend Apps Script (v' + (r.versi || '?') + ') belum mengenal kolom ' + tolak.map(function (k) { return k === 'id_sumber_opname' ? '3 · Stok Opname' : k === 'id_sumber_medium' ? '4 · Pemesanan Medium' : k; }).join(' dan ') + ', jadi link itu TIDAK tersimpan. Perbarui berkas .gs ke versi aplikasi ini lalu Deploy versi baru.', 'bahaya', { durasi: 14000 });
+              else UI.toast(r.n ? 'Sumber data disimpan. Jalankan sinkron untuk membaca ulang.' : 'Tidak ada perubahan.', r.n ? 'ok' : 'info', r.n ? { aksi: { label: 'Sinkron', fn: function () { W.HAL.sinkronSekarang(null, false); } } } : {});
+              if (r.n) MR.Router.muatUlang();
+            }).catch(function () { });
           }
         });
         ctx.on('change', '[data-input-app]', function (c) { T('setting.simpan', { nilai: { input_aplikasi: c.checked ? 'aktif' : 'nonaktif' }, alasan: 'Sakelar Input Transaksi aplikasi' }, { sesudah: [['koneksi.data', {}]] }).then(function () { UI.toast('Input Transaksi aplikasi ' + (c.checked ? 'diaktifkan.' : 'dinonaktifkan.'), 'ok'); segar(); }, function (er) { c.checked = !c.checked; UI.galat(er); }); });
@@ -74,6 +291,9 @@
       '<div class="fld" data-k="id_sumber_transaksi"><label>2 · Transaksi &amp; Pengadaan harian</label><input class="inp" name="idt" value="' + e(s.transaksi || '') + '" placeholder="Tempel URL atau ID spreadsheet"><span class="bantu">Keluar, Masuk, Medium, Item Request, PR, Grant, Persediaan, Saldo Cepat.</span><span class="galat"></span></div>' +
       '<div class="fld" data-k="id_sumber_opname"><label>3 · Stok Opname bulanan</label><input class="inp" name="ido" value="' + e(s.opname || '') + '" placeholder="Tempel URL atau ID spreadsheet"><span class="bantu">Satu tab per bulan (mis. "NOVEMBER 2026"); tab bulan terbaru yang dibaca. Hasilnya baru jadi stok awal setelah disetujui di menu Stok Opname.</span><span class="galat"></span></div>' +
       '<div class="fld" data-k="id_sumber_medium"><label>4 · Pemesanan Medium <span class="redup">(opsional)</span></label><input class="inp" name="idm" value="' + e(s.medium || '') + '" placeholder="Kosongkan bila masih berupa berkas Excel"><span class="bantu">Isi hanya bila Form Pemesanan Media sudah dipindah ke Google Sheets. Selama kosong, pemesanan medium diimpor manual dari Excel di menu List Pemesanan Medium.</span><span class="galat"></span></div>' +
+      '<div class="fld"><label>Templat susunan kolom</label><div class="baris-f bungkus" style="gap:8px">' +
+      TEMPLAT.map(function (t, i) { return '<button type="button" class="btn kecil" data-a="templat" data-t="' + i + '">' + I('download') + e(t.tombol) + '</button>'; }).join('') +
+      '</div><span class="bantu">Tiap berkas berisi lembar <b>PETUNJUK</b> (arti tiap kolom, mana yang wajib, nama tab yang dikenali) dan satu lembar contoh per tab, memakai susunan kolom yang sekarang dibaca aplikasi.</span></div>' +
       '<div class="fld l2" data-k="tahun_data"><label>Tahun data</label><input class="inp angka" name="th" inputmode="numeric" value="' + e(s.tahun || '') + '"></div>' +
       '<div class="fld l4" data-k="alias_tab"><label>Alias nama tab (JSON, opsional)</label><input class="inp mono" name="alias" value="' + e(s.alias_tab || '') + '" placeholder=\'{"keluar_medium":"TRANSASKSI PENGELUARAN MEDIUM"}\'><span class="galat"></span></div>' +
       '<div class="fld" style="align-items:flex-end"><button type="button" class="btn primer" data-a="sumber">' + I('save') + 'Simpan sumber data</button></div></div></form>';

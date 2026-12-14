@@ -233,7 +233,9 @@
     if (inp) inp.onchange = function () {
       var f = inp.files && inp.files[0]; if (!f) return;
       wp.innerHTML = '<div class="banner info jeda-k">' + I('refresh-cw') + '<span class="tumbuh">Membaca ' + e(f.name) + '…</span></div>';
-      UIX.XL.bacaSemua(f, function (n) { return CC.MED.SHEET_PERMINTAAN.test(n) || CC.MED.SHEET_VALIDASI.test(n) || CC.MED.SHEET_KATALOG.test(n); })
+      /* Pembaca berkas memakai CC.MED, yang di mode live baru dimuat saat dibutuhkan. */
+      W.MUAT_LOGIKA()
+        .then(function () { return UIX.XL.bacaSemua(f, function (n) { return CC.MED.SHEET_PERMINTAAN.test(n) || CC.MED.SHEET_VALIDASI.test(n) || CC.MED.SHEET_KATALOG.test(n); }); })
         .then(function (sheets) {
           var pakai = sheets.filter(function (s) { return !s.tersembunyi; });
           var hasil = CC.MED.imporMedia(pakai, {});

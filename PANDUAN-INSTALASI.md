@@ -98,7 +98,7 @@ Repository → **Settings → Pages** → Source **Deploy from a branch** → Br
 ## C. Masuk pertama & setelan awal (Admin)
 1. Buka situs, masuk dengan `supervisor` (atau email akun pemilik) dan PIN dari A4, lalu buat PIN baru (6 digit, bukan angka berurutan/sama).
 2. **Pengaturan → Pengguna & PIN → Tambah pengguna**: buat akun 2 staf (peran Operator) dan, bila perlu, Viewer. PIN sementara tampil **sekali**; salin atau kirim lewat **Draf WA**.
-3. **Koneksi & Sinkron → Sumber data**: tempel URL spreadsheet sumber pada kolom 1–4 (kolom 3 dan 4 boleh dikosongkan) → **Simpan sumber data** → **Pindai dulu** (pratinjau tanpa menyimpan) → **Sinkron sekarang**.
+3. **Koneksi & Sinkron → Sumber data**: tempel URL spreadsheet sumber pada kolom 1–4 (kolom 3 dan 4 boleh dikosongkan). Tombol **Templat** di bawah kolom-kolom itu mengunduh contoh susunan kolom tiap sumber, lengkap dengan lembar PETUNJUK. Lalu **Simpan sumber data** → **Pindai dulu** (pratinjau tanpa menyimpan) → **Sinkron sekarang**.
 4. **Master Data → Material → Impor Excel** (templat tersedia): kode, nama ERP, satuan baku, kategori, stok minimum, alias di jadwal. Lalu **Alias per project** untuk nama yang berbeda arti per project (mis. "FBS" = FBS Gamma Irradiated di FBS GAMMA).
 5. **Material & Stok → Stok awal → Impor stok awal dari Excel** (atau mulai sesi **Stok Opname** pertama). Tanpa stok awal, status material = "Data stok belum ada".
 6. **Pengaturan → Aturan aplikasi**: isi **WA supervisor** (untuk draf WA), cek ambang hari dan jam kerja.
@@ -150,6 +150,18 @@ Android/Chrome: menu ⋮ → **Instal aplikasi**. iPhone/Safari: **Bagikan → T
 4. **Frontend:** salin isi ZIP baru ke folder repository Anda, **kecuali `js/config.js`** (biarkan berkas lama yang sudah berisi URL `/exec`). Lalu `git add .` → `git commit -m "v2.2.0"` → `git push`.
 5. Buka aplikasi dan tekan **Ctrl+Shift+R**. Versi di kiri bawah sidebar harus **v2.2.0**.
 
+## E1. Memperbarui dari Tahap A (v2.0.0-A) langsung ke v2.3.0
+Cek versi backend yang sedang aktif: buka URL `/exec` di tab browser. Isinya `{"ok":true,"data":{…,"versi":"…"}}` — angka itulah versi backend sebenarnya. Angka di sidebar aplikasi bisa menyesatkan bila backend lama tidak melaporkan versinya.
+
+1. **Ganti isi** `Kode.gs`, `Logika_1_Inti`, `Logika_2_Sinkron`, `Logika_3_Model`, `Logika_4_Aksi` dengan berkas v2.3.0.
+2. **Tambah berkas skrip baru** `Logika_5_Pengadaan` (belum ada di Tahap A) lalu tempel isinya.
+3. `appsscript.json` tidak berubah.
+4. **Deploy → Kelola deployment → ✏ → Versi: Versi baru → Deploy**. URL `/exec` tetap.
+5. Jalankan **`setupAplikasi`** sekali — aman diulang; PIN, rahasia, dan data lama tidak ditimpa. Ini membuat semua tab baru sejak Tahap A (`Medium_*`, `Opname_Sumber`, kolom tambahan `Project_Batch`) dan setting baru (`id_sumber_opname`, `id_sumber_medium`).
+6. Buka `/exec` lagi — harus tertulis `"versi":"2.3.0"`.
+7. **Frontend:** salin isi ZIP baru ke repository, kecuali `js/config.js`, lalu push.
+8. Buka aplikasi, tekan **Ctrl+Shift+R**. Bila versi backend dan frontend berbeda, aplikasi kini menampilkan **pita peringatan kuning** di bagian atas — kalau pita itu muncul, langkah 4 atau 5 belum selesai.
+
 ## E2. Memperbarui v2.2.0 → v2.3.0 (Revisi 1 client)
 1. **Backend:** ganti isi **`Logika_1_Inti.gs`, `Logika_2_Sinkron.gs`, `Logika_3_Model.gs`, `Logika_4_Aksi.gs`, dan `Logika_5_Pengadaan.gs`** dengan berkas baru. `Kode.gs` dan `appsscript.json` **tidak berubah**.
 2. **Deploy → Kelola deployment → ✏ → Versi: Versi baru → Deploy** (URL `/exec` tetap sama).
@@ -177,6 +189,8 @@ Android/Chrome: menu ⋮ → **Instal aplikasi**. iPhone/Safari: **Bagikan → T
 | Kuota pemicu habis | `matikanPemicuHangat`; sinkron otomatis saat aplikasi dibuka tetap berjalan. |
 | "Simpan ke Drive tidak tersedia di mode demo" | Wajar di mode demo. Setelah tersambung ke backend, laporan tersimpan di folder Monitoring RawMat/Laporan. Unduh PDF tetap bisa di mode demo. |
 | Item Request tidak muncul di project | Kolom **Project** belum ada di tab Item Request, atau namanya berbeda dari nama project di aplikasi (kolom Project di tabel menandai "tidak dikenal"). |
+| Pita kuning "Versi backend dan aplikasi berbeda" | Berkas `.gs` belum diperbarui, atau sudah diganti tapi belum **Deploy versi baru**. Ikuti bagian E1/E2. |
+| Link sumber 3/4 selalu kosong lagi setelah disimpan | Backend lama belum mengenal kolom itu. Sejak v2.3.0 aplikasi memberi pesan merah yang menyebutkannya; perbarui `.gs` lalu Deploy versi baru. |
 | Sinkron: "Tidak ada tab bernama bulan + tahun" | Spreadsheet Stok Opname tidak punya tab seperti `NOVEMBER 2026`. Perbaiki nama tabnya, atau kosongkan kolom sumber 3. |
 | Stok Opname: "Belum ada data opname dari sinkron" | Kolom sumber **3** belum diisi, atau sinkron belum dijalankan setelah diisi. |
 | Baris opname "belum terpeta ke master material" | Kode/nama item di sheet belum ada di **Material & Stok**. Tambahkan materialnya, atau isi **Alias** agar namanya dikenali. |

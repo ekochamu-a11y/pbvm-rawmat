@@ -247,6 +247,12 @@ body:has(.laci.buka) .toast-wadah { right: calc(min(620px, 100vw) + 16px); } bod
 .bawah-nav { display: none; }
 .banner-demo { background: var(--hitam); color: var(--kartu); text-align: center; font-size: 12.5px; padding: 7px 12px; }
 .banner-demo b { color: #FDBA8C; }
+.banner-versi { background: #FEF3C7; color: #78350F; border-bottom: 1px solid #FCD34D; text-align: center; font-size: 12.5px; line-height: 1.5; padding: 8px 14px; }
+.banner-versi b { color: #7C2D12; }
+.banner-versi code { background: rgba(120, 53, 15, .1); padding: 0 4px; border-radius: 4px; }
+:root[data-tema="gelap"] .banner-versi { background: #3A2F12; color: #FCD97A; border-bottom-color: #6B5214; }
+:root[data-tema="gelap"] .banner-versi b { color: #FDE68A; }
+:root[data-tema="gelap"] .banner-versi code { background: rgba(253, 230, 138, .14); }
 :root[data-tema="gelap"] .banner-demo { background: #2B2F38; color: #ECEEF2; }
 
 /* ---------- 9. Kepala halaman & grid ---------- */

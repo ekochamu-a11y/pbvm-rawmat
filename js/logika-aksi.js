@@ -1075,16 +1075,18 @@ CC.SETTING_BOLEH = ['input_aplikasi', 'tanggal_acuan', 'tahun_data', 'id_sumber_
 CC.aksi('setting.simpan', {
   roles: CC.ADMIN, tulis: true,
   fn: function (ctx, p) {
-    var n = 0, sebelum = {}, sesudah = {}, S = CC.setting();
+    var n = 0, sebelum = {}, sesudah = {}, ditolak = [], S = CC.setting();
     Object.keys(p.nilai || {}).forEach(function (k) {
-      if (CC.SETTING_BOLEH.indexOf(k) === -1) return; var v = CC.u.t(p.nilai[k]);
+      /* Kunci di luar daftar dilaporkan, tidak dibuang diam-diam: dulu frontend baru yang
+         bicara ke backend lama mengira link tersimpan padahal nilainya hilang. */
+      if (CC.SETTING_BOLEH.indexOf(k) === -1) { ditolak.push(k); return; } var v = CC.u.t(p.nilai[k]);
       if (k.indexOf('id_sumber_') === 0 && v) v = CC.sinkron.ambilId(v);
       if (k === 'alias_tab' || k === 'jarak_tahap_bawaan') { if (v && CC.u.json(v, null) === null) throw CC.galat('VALIDATION', k + ' harus JSON yang valid.'); }
       if (k === 'tanggal_acuan' && v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw CC.galat('VALIDATION', 'Tanggal acuan harus yyyy-mm-dd atau kosong.');
       if (CC.setSetting(ctx, k, v)) { sebelum[k] = S[k]; sesudah[k] = v; n++; }
     });
     if (n) CC.riwayat(ctx, 'setting_ubah', 'Setting', Object.keys(sesudah).join(', '), sebelum, sesudah, p.alasan || '');
-    return { n: n };
+    return { n: n, ditolak: ditolak, versi: CC.VERSI };
   }
 });
 CC.aksi('pengguna.simpan', {

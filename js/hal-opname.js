@@ -65,11 +65,14 @@
     var inp = ctx.el.querySelector('[data-opfile]');
     if (inp) inp.onchange = function () {
       var f = inp.files && inp.files[0]; if (!f) return;
-      UIX.XL.bacaSemua(f).then(function (sheets) {
+      /* Pembaca berkas memakai CC.sinkron, yang di mode live baru dimuat saat dibutuhkan.
+         Pemetaan ke gedung sengaja tidak dilakukan di peramban (butuh tabel Aturan);
+         aksi opname.sumber di backend yang mengerjakannya. */
+      W.MUAT_LOGIKA().then(function () { return UIX.XL.bacaSemua(f); }).then(function (sheets) {
         var pakai = sheets.filter(function (s) { return !s.tersembunyi && (CC.sinkron.saringOpname(s.nama) || sheets.length === 1); });
         if (!pakai.length) pakai = sheets.slice(0, 1);
-        var semua = [], tab = [];
-        pakai.forEach(function (s) { var h = CC.sinkron.bacaOpname(s.values, s.nama, {}); if (h.rows.length) { semua = semua.concat(h.rows); tab.push(s.nama); } });
+        var semua = [], tab = [], tanpaGedung = { gedungDari: function () { return ''; } };
+        pakai.forEach(function (s) { var h = CC.sinkron.bacaOpname(s.values, s.nama, tanpaGedung); if (h.rows.length) { semua = semua.concat(h.rows); tab.push(s.nama); } });
         if (!semua.length) throw new Error('Tidak ada baris terbaca. Pastikan judul kolom seperti "NAMA ITEM LAMA" dan "JUMLAH (QTY)" ada di berkas.');
         return T('opname.sumber', { rows: semua }).then(function (d) { d.tab = tab.join(', '); modalSumberOpname(d); });
       }).catch(UI.galat).then(function () { inp.value = ''; });

@@ -89,6 +89,7 @@
     gambarShell: function () {
       var root = D.getElementById('akar'), me = Sesi.me || {};
       root.innerHTML = (W.DEMO_AKTIF ? '<div class="banner-demo">' + I('flask-conical', 'kecil') + ' <b>Mode demo</b> — data contoh di peramban ini, belum tersambung ke Google Sheets. <a href="#" data-reset-demo style="color:inherit;text-decoration:underline">Atur ulang data demo</a></div>' : '') +
+        bedaVersi() +
         '<div class="app' + (MR.Pref.ambil('ciut') === '1' ? ' ciut' : '') + '" id="kerangka"><aside class="sidebar" aria-label="Navigasi utama"><div class="sb-kepala"><img src="assets/logo.svg" alt=""><div class="merek-teks"><b>PBVM</b><span>Monitoring Raw Material</span></div></div><nav class="sb-nav" id="sb-nav"></nav><div class="sb-kaki">v' + e(CC_VERSI()) + '</div></aside>' +
         '<div class="utama"><header class="topbar"><button type="button" class="tb-btn tb-menu" data-menu-hp aria-label="Buka menu">' + I('menu') + '</button><button type="button" class="tb-btn tb-ciut" data-ciut aria-label="Ciutkan menu">' + I('panel-left-close') + '</button>' +
         '<div class="tb-cari" id="tb-cari">' + I('search') + '<input id="cari-global" type="search" placeholder="Cari material, ARR, project…" autocomplete="off" aria-label="Cari material, ARR, atau project"><kbd class="petunjuk">Ctrl + /</kbd></div>' +
@@ -241,6 +242,17 @@
       });
     }
   };
-  function CC_VERSI() { return (Sesi.boot && Sesi.boot.versi) || API.versiServer || '2.2.0'; }
+  /* Versi berkas frontend ini; diperbarui otomatis oleh build/versi.sh bersama sw.js dan ?v=. */
+  var VERSI_FRONTEND = '2.3.0';
+  function CC_VERSI() { return (Sesi.boot && Sesi.boot.versi) || API.versiServer || VERSI_FRONTEND; }
+  /* Frontend di GitHub Pages/Vercel dan backend Apps Script di-deploy terpisah, jadi keduanya
+     bisa berbeda versi tanpa error apa pun — fitur baru lalu tampak "gagal" diam-diam. */
+  function bedaVersi() {
+    var vb = (Sesi.boot && Sesi.boot.versi) || API.versiServer || '';
+    if (W.DEMO_AKTIF || !vb || vb === VERSI_FRONTEND) return '';
+    return '<div class="banner-versi">' + I('triangle-alert', 'kecil') + ' <b>Versi backend dan aplikasi berbeda</b> — tampilan ini v' + e(VERSI_FRONTEND) +
+      ', backend Apps Script masih v' + e(vb) + '. Fitur baru bisa tampak kosong atau gagal disimpan. Minta Admin menempelkan berkas <code>.gs</code> versi ' + e(VERSI_FRONTEND) +
+      ', lalu <b>Deploy → Kelola deployment → Versi baru</b>, dan jalankan <code>setupAplikasi</code> sekali.</div>';
+  }
   D.addEventListener('DOMContentLoaded', function () { (W.DEMO_SIAPKAN || Promise.resolve()).then(App.mulai); });
 })(window, document);
