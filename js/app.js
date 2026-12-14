@@ -243,7 +243,7 @@
     }
   };
   /* Versi berkas frontend ini; diperbarui otomatis oleh build/versi.sh bersama sw.js dan ?v=. */
-  var VERSI_FRONTEND = '2.3.1';
+  var VERSI_FRONTEND = '2.3.2';
   function CC_VERSI() { return (Sesi.boot && Sesi.boot.versi) || API.versiServer || VERSI_FRONTEND; }
   /* Frontend di GitHub Pages/Vercel dan backend Apps Script di-deploy terpisah, jadi keduanya
      bisa berbeda versi tanpa error apa pun — fitur baru lalu tampak "gagal" diam-diam. */

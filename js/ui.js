@@ -194,6 +194,17 @@
       function hari(a, b) { return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000); }
       var N = Math.max(1, hari(dari, sampai) + 1), px = N > 120 ? 6 : N > 62 ? 10 : 18;
       function pos(d) { return ((hari(dari, d) + 0.5) / N * 100).toFixed(3); }
+      /* Pada rentang panjang (mis. "Seluruh jadwal" setahun) jarak antar tahap bisa lebih
+         sempit daripada lebar pil, sehingga pil R/P1/P2… saling menumpuk dan tidak terbaca.
+         Bila itu terjadi, pil diselang-seling dua baris supaya hurufnya tetap terbaca —
+         lebih baik daripada memperlebar bagan sampai beberapa ribu piksel. */
+      var lebarJalur = Math.max(620, N * px + 200) - 200, pxHari = lebarJalur / N, RAPAT_PX = 27;
+      var rapat = baris.some(function (b) {
+        var t = (b.st || []).map(function (x) { return x[1]; })
+          .filter(function (x) { return x >= dari && x <= sampai; }).sort();
+        for (var i = 1; i < t.length; i++) { if (hari(t[i - 1], t[i]) * pxHari < RAPAT_PX) return true; }
+        return false;
+      });
       var skala = '';
       if (N > 92) { for (var m = dari.slice(0, 7); m + '-01' <= sampai; m = (function (ym) { var p = ym.split('-'), k = +p[0] * 12 + +p[1]; return Math.floor(k / 12) + '-' + ('0' + (k % 12 + 1)).slice(-2); })(m)) { var t0 = m + '-01' < dari ? dari : m + '-01'; skala += '<span style="left:' + pos(t0) + '%">' + F.bulan(m) + '</span>'; } }
       else { var langkah = N > 45 ? 7 : N > 21 ? 4 : N > 10 ? 2 : 1; for (var i = 0; i < N; i += langkah) { var dt = F.tambahHari(dari, i); skala += '<span style="left:' + pos(dt) + '%"' + (dt === acuan ? ' class="acuan"' : '') + '>' + F.tglP(dt) + '</span>'; } }
@@ -203,15 +214,15 @@
         if (st.length) {
           var a = st[0][1] < dari ? dari : st[0][1], z = st[st.length - 1][1] > sampai ? sampai : st[st.length - 1][1];
           if (a <= z) bar = '<i class="gt-bar" style="left:' + pos(a) + '%;width:' + (pos(z) - pos(a)).toFixed(3) + '%"></i>';
-          tanda = st.filter(function (x) { return x[1] >= dari && x[1] <= sampai; }).map(function (x) {
+          tanda = st.filter(function (x) { return x[1] >= dari && x[1] <= sampai; }).map(function (x, i) {
             var k = x[1] < acuan ? 'lalu' : x[1] === acuan ? 'kini' : 'nanti';
-            return '<span class="gt-tanda ' + k + '" style="left:' + pos(x[1]) + '%" data-tt="' + e('<b>' + b.label + '</b><br>' + (NAMA[x[0]] || x[0]) + ' · ' + F.hari(x[1]) + ', ' + F.tgl(x[1])) + '">' + e(x[0]) + '</span>';
+            return '<span class="gt-tanda ' + k + (rapat && i % 2 ? ' bawah' : '') + '" style="left:' + pos(x[1]) + '%" data-tt="' + e('<b>' + b.label + '</b><br>' + (NAMA[x[0]] || x[0]) + ' · ' + F.hari(x[1]) + ', ' + F.tgl(x[1])) + '">' + e(x[0]) + '</span>';
           }).join('');
         }
         var kosong = !st.length ? '<em class="gt-kosong">belum ada tanggal di jadwal</em>' : (!tanda && !bar ? '<em class="gt-kosong">tidak ada tahap di periode ini</em>' : '');
         return '<div class="gt-baris"><div class="gt-label"><b title="' + e(b.label) + '">' + e(b.label) + '</b>' + (b.sub ? '<small>' + e(b.sub) + '</small>' : '') + '</div><div class="gt-jalur">' + bar + tanda + garisAcuan + kosong + '</div></div>';
       }).join('');
-      return '<div class="gantt-wadah"><div class="gantt" style="min-width:' + Math.max(620, N * px + 200) + 'px"><div class="gt-skala">' + skala + '</div>' + isi +
+      return '<div class="gantt-wadah"><div class="gantt' + (rapat ? ' rapat' : '') + '" style="min-width:' + Math.max(620, N * px + 200) + 'px"><div class="gt-skala">' + skala + '</div>' + isi +
         '<div class="gt-legenda"><span>R = Revival · P1–P5 = Pasase · I = Inokulasi · H = Harvest</span><span><i class="gt-kotak lalu"></i>selesai</span><span><i class="gt-kotak kini"></i>hari acuan</span><span><i class="gt-kotak nanti"></i>akan datang</span><span><i class="gt-garis"></i>' + F.tgl(acuan) + '</span></div></div></div>';
     },
     /* Geser bagan Gantt yang lebih lebar dari layar supaya garis tanggal acuan (atau tahap pertama) langsung terlihat */

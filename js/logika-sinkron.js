@@ -131,10 +131,14 @@ CC.sinkron = {
     return { rows: rec, pola: pola, header: h.baris + 1 };
   },
 
-  /* ---------------- Item Request / PR / Grant / Persediaan / Saldo ---------------- */
-  DEF_IR: { no: ['no'], status: ['status'], jenis_item_request: ['jenis item request', 'jenis'], kode: ['item number', 'kode barang', 'kode'], nama: ['nama barang', 'product name', 'nama'], kebutuhan_user: ['kebutuhan user', 'kebutuhan'], nomor_ir: ['nomor ir', 'no ir', 'item request', 'nomor'], tanggal_submit: ['tanggal submit erp', 'tanggal submit', 'tgl submit'], journal_number: ['journal number', 'journal'], item_group: ['item group'], item_journal: ['item journal'], tanggal_penerimaan: ['tanggal penerimaan', 'tgl penerimaan'], jumlah_penerimaan: ['jumlah penerimaan'], project_kolom: ['project', 'proyek'] },
-  DEF_PR: { no: ['no'], rkap: ['rkap non rkap', 'rkap'], tahun: ['tahun'], tanggal: ['tanggal pengajuan', 'tanggal'], kode: ['kode barang', 'item number', 'kode'], nama: ['nama barang', 'nama'], kebutuhan_user: ['kebutuhan user', 'kebutuhan'], pr: ['pr'], po: ['po'], eta: ['eta'], status: ['status'], note: ['note', 'catatan'] },
-  DEF_GRANT: { no: ['no'], kode: ['kode barang', 'item number', 'kode'], nama: ['nama barang', 'nama'], jumlah: ['jumlah', 'qty'], nomor_ir: ['nomor ir', 'no ir', 'ir', 'item request'], tanggal: ['tanggal', 'tgl'] },
+  /* ---------------- Item Request / PR / Grant / Persediaan / Saldo ----------------
+     'koede barang' BUKAN salah ketik di sini: itu ejaan yang dipakai di tab
+     "Transfer Material Masuk" dan "PR" milik client. Tanpa alias ini kode barang
+     di kedua tab tidak pernah terbaca, dan sinkron tetap melapor "Berhasil" —
+     datanya hilang diam-diam. Biarkan sampai judul di spreadsheet dibetulkan. */
+  DEF_IR: { no: ['no'], status: ['status'], jenis_item_request: ['jenis item request', 'jenis'], kode: ['item number', 'kode barang', 'koede barang', 'kode'], nama: ['nama barang', 'product name', 'nama'], kebutuhan_user: ['kebutuhan user', 'kebutuhan'], nomor_ir: ['nomor ir', 'no ir', 'item request', 'nomor'], tanggal_submit: ['tanggal submit erp', 'tanggal submit', 'tgl submit'], journal_number: ['journal number', 'journal'], item_group: ['item group'], item_journal: ['item journal'], tanggal_penerimaan: ['tanggal penerimaan', 'tgl penerimaan'], jumlah_penerimaan: ['jumlah penerimaan'], project_kolom: ['project', 'proyek'] },
+  DEF_PR: { no: ['no'], rkap: ['rkap non rkap', 'rkap'], tahun: ['tahun'], tanggal: ['tanggal pengajuan', 'tanggal'], kode: ['kode barang', 'koede barang', 'item number', 'kode'], nama: ['nama barang', 'nama'], kebutuhan_user: ['kebutuhan user', 'kebutuhan'], pr: ['pr'], po: ['po'], eta: ['eta'], status: ['status'], note: ['note', 'catatan'] },
+  DEF_GRANT: { no: ['no'], kode: ['kode barang', 'koede barang', 'item number', 'kode'], nama: ['nama barang', 'nama'], jumlah: ['jumlah', 'qty'], nomor_ir: ['nomor ir', 'no ir', 'ir', 'item request'], tanggal: ['tanggal', 'tgl'] },
   DEF_PERS: { item_group: ['item group'], kode: ['item number'], item_number_ax: ['item number ax'], nama: ['product name'], satuan: ['inventory unit'], warehouse: ['warehouse'], arr: ['batch number'], kode_lokasi: ['location'], on_hand: ['on hand quantity'], saldo_31des: ['saldo 31 des 2025', 'saldo 31'], saldo_so: ['saldo so 10 maret 2026', 'saldo so'], tanggal_pemakaian: ['tanggal pemakaian'], jumlah_pemakaian: ['jumlah'] },
   DEF_SALDO: { gedung: ['gedung'], nama_di_jadwal: ['nama di jadwal'], kode_barang: ['kode barang', 'kode'], nama_barang: ['nama barang'], satuan: ['satuan'], jumlah: ['jumlah'], minimum: ['minimum stok', 'minimum'], arr: ['arr batch', 'arr', 'batch'], lokasi: ['lokasi'], rak: ['rak'], tanggal_saldo: ['tanggal saldo', 'tanggal'] },
   kunciUrut: function (rows, awalan, fnNo) {
@@ -180,9 +184,20 @@ CC.sinkron = {
     return { rows: CC.sinkron.kunciUrut(rows, 'PR', function (o) { return o.no; }) };
   },
   bacaGrant: function (values, opsi) {
-    var h = CC.sinkron.cariHeader(values, CC.sinkron.DEF_GRANT, ['nama', 'jumlah']);
+    var h = CC.sinkron.cariHeader(values, CC.sinkron.DEF_GRANT, ['kode', 'jumlah']);
     if (!h) return { galat: 'Judul kolom Grant tidak ditemukan.' };
     var P = h.peta, sel = CC.sinkron.sel, rows = [];
+    /* Tab Grant client menulis judul "Item number" DUA KALI: kolom pertama kode barang,
+       kolom kedua sebenarnya nama barang. Karena itu kolom nama tidak pernah terpeta dan
+       tab ini selalu gagal. Bila nama belum terpeta, kolom KEDUA dengan judul yang sama
+       persis dengan kolom kode dipakai sebagai nama — tab tetap terbaca tanpa menunggu
+       judulnya diperbaiki, dan tetap benar bila nanti judulnya dibetulkan. */
+    if (P.nama === undefined && P.kode !== undefined) {
+      var judul = (values[h.baris] || []).map(function (c) { return CC.u.kunci(c); }), kembar = -1;
+      for (var k = 0; k < judul.length; k++) { if (k !== P.kode && judul[k] && judul[k] === judul[P.kode]) { kembar = k; break; } }
+      if (kembar > -1) P.nama = kembar;
+    }
+    if (P.nama === undefined) return { galat: 'Judul kolom nama barang di tab Grant tidak ditemukan.' };
     for (var r = h.baris + 1; r < values.length; r++) {
       var row = values[r] || [], nama = sel(row, P.nama); if (!nama) continue;
       rows.push({ no: sel(row, P.no), kode: sel(row, P.kode), nama: nama, jumlah: sel(row, P.jumlah), nomor_ir: sel(row, P.nomor_ir), tanggal_teks: sel(row, P.tanggal), hash_baris: CC.u.hash(row.map(CC.u.t).join('\u0001')), __r: { tanggal_teks: CC.sinkron.mentahTgl(opsi.raw, r, P.tanggal) } });

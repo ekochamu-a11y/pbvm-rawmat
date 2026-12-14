@@ -415,7 +415,12 @@ select.inp { appearance: none; background-image: url("data:image/svg+xml,%3Csvg 
 .gt-skala span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
 .gt-skala span.acuan { color: var(--merek-tua); font-weight: 700; }
 .gt-baris { display: flex; align-items: center; min-height: 40px; }
-.gt-label { width: var(--gt-label); flex: none; padding-right: 12px; position: sticky; left: 0; z-index: 2; background: var(--kartu); min-width: 0; }
+/* z-index harus DI ATAS .gt-tanda (2): label ini sticky, jadi saat bagan digeser
+   pil tahap lewat di bawahnya dan — kalau z-index-nya seri — pil tergambar menutupi
+   nama batch. Tetap di bawah tooltip. */
+/* align-self:stretch + flex kolom: latar label harus setinggi jalur, kalau tidak pil tahap
+   yang tergeser ke bawah label masih mengintip di atas dan di bawah teksnya. */
+.gt-label { width: var(--gt-label); flex: none; padding-right: 12px; position: sticky; left: 0; z-index: 3; background: var(--kartu); min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
 .gt-label b { display: block; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gt-label small { display: block; font-size: 11.5px; color: var(--redup); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gt-jalur { position: relative; flex: 1; height: 36px; background: var(--isian); border-radius: 6px; }
@@ -424,6 +429,13 @@ select.inp { appearance: none; background-image: url("data:image/svg+xml,%3Csvg 
 .gt-tanda.lalu { background: var(--gt-lalu); border-color: var(--gt-lalu); color: #fff; }
 .gt-tanda.kini { background: var(--gt-kini); border-color: var(--gt-kini); color: #fff; }
 .gt-tanda.nanti { background: var(--kartu); border-color: var(--gt-nanti); color: var(--gt-nanti); }
+/* Mode rapat: jarak antar tahap lebih sempit daripada lebar pil, jadi pil diselang-seling
+   dua baris supaya huruf tahapnya tetap terbaca. Lihat UIX.G.gantt (rapat). */
+.gantt.rapat .gt-baris { min-height: 56px; }
+.gantt.rapat .gt-jalur { height: 48px; }
+.gantt.rapat .gt-bar { top: 21px; }
+.gantt.rapat .gt-tanda { top: 2px; height: 21px; line-height: 19px; }
+.gantt.rapat .gt-tanda.bawah { top: 25px; }
 .gt-acuan { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--merek-tua); z-index: 1; pointer-events: none; }
 .gt-kosong { position: absolute; left: 10px; top: 9px; font-size: 12px; color: var(--redup); font-style: normal; }
 .gt-legenda { margin-left: var(--gt-label); display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--redup); align-items: center; }
