@@ -220,8 +220,12 @@ CC.sinkron = {
      Sheet client memakai DUA penanda: "RawMat" (CF1/TC75/TC225) lalu "MEDIA" (DME/NaHCO3/FBS…).
      Tab "Jadwal nOPV1 Tambahan Gd 36" hanya memakai "MEDIA", karena itu keduanya dikenali. */
   PENANDA_RM: /^\s*(raw\s*-?\s*mat(erial)?s?|media|medium)\s*$/i,
-  /* Awalan tab jadwal yang ikut dibaca: Jadwal…, Project… (+ varian Arsip/Selesai) */
-  POLA_TAB_JADWAL: /^(arsip\s*|selesai\s*)?(jadwal|project)\b/i,
+  /* Awalan tab jadwal yang ikut dibaca: Jadwal…, Project… (+ varian Arsip/Selesai).
+     Pemisah sesudah kata awalan bebas: spasi, garis bawah, atau tanda hubung —
+     client memakai "Project_GD36_FBS GAMMA" dan juga "Jadwal nOPV1 Gd 43 Lt.3".
+     JANGAN memakai \b sesudah (jadwal|project): garis bawah termasuk \w, jadi
+     "Project_GD36…" tidak akan cocok. */
+  POLA_TAB_JADWAL: /^(arsip|selesai)?[\s_-]*(jadwal|project)(?![a-z])/i,
   POLA_TAB_DETAIL: /^detail\s+jadwal\s*$/i,
   ambilBatch: function (teks) {
     var m = CC.u.t(teks).match(/\bn[A-Z]{2,5}\d?\s*-?\s*B\d{3,4}[A-Z0-9\-]*/i);
@@ -230,9 +234,14 @@ CC.sinkron = {
   bacaJadwal: function (values, namaTab, opsi) {
     var u = CC.u, hasil = { tab: namaTab, po: [], kebutuhan: [], kegiatan: [], masalah: [] };
     var nTab = u.t(namaTab), selesai = /^(arsip|selesai)/i.test(nTab);
-    /* "Jadwal nOPV1 Tambahan Gd 36" → "nOPV1 Tambahan"; kata "Project" dipertahankan
-       karena itulah nama yang dipakai client ("Project 4" jangan menjadi "4"). */
-    var nama = nTab.replace(/^(arsip|selesai)\s*/i, '').replace(/^jadwal\s*/i, '').replace(/\b(gd|gedung|ged)\.?\s*\d{2}.*$/i, '').trim() || nTab;
+    /* "Jadwal nOPV1 Tambahan Gd 36" → "nOPV1 Tambahan"; "Project_Gd43_nOPV1" → "Project Gd43 nOPV1".
+       Kata "Project" dipertahankan karena itulah nama yang dipakai client ("Project 4" jangan
+       menjadi "4"), dan kode gedung hanya dibuang bila berada di AKHIR nama — pada pola
+       "Project_Gd36_nOPV1" gedung ada di tengah, dan membuangnya membuat kedua tab nOPV1
+       (Gd 36 dan Gd 43) bernama sama. */
+    var nama = nTab.replace(/^(arsip|selesai)[\s_-]*/i, '').replace(/^jadwal[\s_-]*/i, '')
+      .replace(/_+/g, ' ').replace(/\s*\b(gd|gedung|ged)\.?\s*\d{2}\s*((lt|lantai)\.?\s*\d+)?\s*$/i, '')
+      .replace(/\s{2,}/g, ' ').trim() || nTab;
     var gTeks = u.t((values[1] || [])[0]) + ' ' + u.t((values[0] || [])[0]);
     var gedung = CC.lokasi.gedungDariTeks(nTab) || CC.lokasi.gedungDariTeks(gTeks);
     hasil.nama = nama; hasil.gedung = gedung; hasil.selesai = selesai;

@@ -5,7 +5,7 @@
  * (adaptor server di Kode.gs, adaptor demo di js/demo.js, adaptor uji Node).
  * ===================================================================== */
 var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
-CC.VERSI = '2.3.0';
+CC.VERSI = '2.3.1';
 CC.A = CC.A || {};
 
 /* ------------------------------------------------------------------ */

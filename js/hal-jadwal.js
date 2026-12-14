@@ -60,7 +60,7 @@
         kendali += '<button type="button" class="btn hantu" data-a="acuan">' + I('calendar') + 'Tanggal acuan</button>';
 
         var masalahLain = d.masalahLain && d.masalahLain.length ? '<div class="banner warn jeda-k">' + I('triangle-alert') + '<span class="tumbuh"><b>Catatan pembacaan sheet:</b> ' + e(d.masalahLain.map(function (m) { return m.jenis + ' — ' + m.detail; }).join(' · ')) + '</span></div>' : '';
-        var h = UIX.kepala({ remah: ['Jadwal & Project', 'Jadwal Produksi'], judul: 'Jadwal Produksi & Detail Jadwal', sub: 'Selama trial: dibaca dari sheet berawalan "Jadwal" di spreadsheet Jadwal Preparasi, ditambah project buatan aplikasi.', aksi: UIX.segGedung(st.gedung) }) +
+        var h = UIX.kepala({ remah: ['Jadwal & Project', 'Jadwal Produksi'], judul: 'Jadwal Produksi & Detail Jadwal', sub: 'Dibaca dari tab berawalan "Jadwal" atau "Project" di spreadsheet Jadwal Preparasi, ditambah project buatan aplikasi.', aksi: UIX.segGedung(st.gedung) }) +
           '<div class="kartu pad baris-f bungkus" style="gap:12px;align-items:flex-end"><div class="fld" style="flex:1 1 260px;max-width:380px"><label>Project</label><select class="inp" data-p="project">' +
           (projs.length ? projs.map(function (x) { return '<option value="' + e(x.id) + '"' + (x.id === st.project ? ' selected' : '') + '>' + e((x.status === 'selesai' ? '[Selesai] ' : '') + x.nama + ' · ' + (x.gl || 'gedung belum ditetapkan')) + '</option>'; }).join('') : '<option value="">Belum ada project</option>') + '</select></div>' + kendali + '</div>' + masalahLain;
 

@@ -1,4 +1,4 @@
-# Panduan Instalasi — Monitoring Raw Material PBVM v2.3.0
+# Panduan Instalasi — Monitoring Raw Material PBVM v2.3.1
 
 Aplikasi ini terdiri dari dua bagian:
 
@@ -83,7 +83,7 @@ Buat repository **Public** di <https://github.com/new> tanpa README. Buka PowerS
 ```bash
 git init
 git add .
-git commit -m "Monitoring RawMat PBVM v2.3.0"
+git commit -m "Monitoring RawMat PBVM v2.3.1"
 git branch -M main
 git remote add origin https://github.com/USERNAME/pbvm-rawmat.git
 git push -u origin main
@@ -150,27 +150,27 @@ Android/Chrome: menu ⋮ → **Instal aplikasi**. iPhone/Safari: **Bagikan → T
 4. **Frontend:** salin isi ZIP baru ke folder repository Anda, **kecuali `js/config.js`** (biarkan berkas lama yang sudah berisi URL `/exec`). Lalu `git add .` → `git commit -m "v2.2.0"` → `git push`.
 5. Buka aplikasi dan tekan **Ctrl+Shift+R**. Versi di kiri bawah sidebar harus **v2.2.0**.
 
-## E1. Memperbarui dari Tahap A (v2.0.0-A) langsung ke v2.3.0
+## E1. Memperbarui dari Tahap A (v2.0.0-A) langsung ke v2.3.1
 Cek versi backend yang sedang aktif: buka URL `/exec` di tab browser. Isinya `{"ok":true,"data":{…,"versi":"…"}}` — angka itulah versi backend sebenarnya. Angka di sidebar aplikasi bisa menyesatkan bila backend lama tidak melaporkan versinya.
 
-1. **Ganti isi** `Kode.gs`, `Logika_1_Inti`, `Logika_2_Sinkron`, `Logika_3_Model`, `Logika_4_Aksi` dengan berkas v2.3.0.
+1. **Ganti isi** `Kode.gs`, `Logika_1_Inti`, `Logika_2_Sinkron`, `Logika_3_Model`, `Logika_4_Aksi` dengan berkas v2.3.1.
 2. **Tambah berkas skrip baru** `Logika_5_Pengadaan` (belum ada di Tahap A) lalu tempel isinya.
 3. `appsscript.json` tidak berubah.
 4. **Deploy → Kelola deployment → ✏ → Versi: Versi baru → Deploy**. URL `/exec` tetap.
 5. Jalankan **`setupAplikasi`** sekali — aman diulang; PIN, rahasia, dan data lama tidak ditimpa. Ini membuat semua tab baru sejak Tahap A (`Medium_*`, `Opname_Sumber`, kolom tambahan `Project_Batch`) dan setting baru (`id_sumber_opname`, `id_sumber_medium`).
-6. Buka `/exec` lagi — harus tertulis `"versi":"2.3.0"`.
+6. Buka `/exec` lagi — harus tertulis `"versi":"2.3.1"`.
 7. **Frontend:** salin isi ZIP baru ke repository, kecuali `js/config.js`, lalu push.
 8. Buka aplikasi, tekan **Ctrl+Shift+R**. Bila versi backend dan frontend berbeda, aplikasi kini menampilkan **pita peringatan kuning** di bagian atas — kalau pita itu muncul, langkah 4 atau 5 belum selesai.
 
-## E2. Memperbarui v2.2.0 → v2.3.0 (Revisi 1 client)
+## E2. Memperbarui v2.2.0 → v2.3.1 (Revisi 1 client)
 1. **Backend:** ganti isi **`Logika_1_Inti.gs`, `Logika_2_Sinkron.gs`, `Logika_3_Model.gs`, `Logika_4_Aksi.gs`, dan `Logika_5_Pengadaan.gs`** dengan berkas baru. `Kode.gs` dan `appsscript.json` **tidak berubah**.
 2. **Deploy → Kelola deployment → ✏ → Versi: Versi baru → Deploy** (URL `/exec` tetap sama).
 3. Jalankan **`setupAplikasi`** sekali (aman diulang; data, PIN, dan rahasia tidak ditimpa). Ini menambahkan tab baru **`Opname_Sumber`** dan dua setting baru (`id_sumber_opname`, `id_sumber_medium`).
-4. **Frontend:** salin isi ZIP baru ke folder repository, **kecuali `js/config.js`** (biarkan yang lama berisi URL `/exec`). Lalu `git add .` → `git commit -m "v2.3.0"` → `git push`.
-5. Buka aplikasi, tekan **Ctrl+Shift+R**. Versi di kiri bawah sidebar harus **v2.3.0**.
+4. **Frontend:** salin isi ZIP baru ke folder repository, **kecuali `js/config.js`** (biarkan yang lama berisi URL `/exec`). Lalu `git add .` → `git commit -m "v2.3.1"` → `git push`.
+5. Buka aplikasi, tekan **Ctrl+Shift+R**. Versi di kiri bawah sidebar harus **v2.3.1**.
 6. Buka **Koneksi & Sinkron → Sumber data**, isi kolom **3 · Stok Opname bulanan** bila dipakai, **Simpan sumber data**, lalu **Sinkron sekarang**.
 
-**Yang berubah di v2.3.0:** Gantt Jadwal Produksi dan Rekap Kebutuhan RawMat per Batch per Tahap pindah ke bagian atas Dashboard · tab jadwal berawalan `Project…` ikut terbaca · penanda `MEDIA` di tab jadwal kini dikenali seperti `RawMat` dan tiap kebutuhan dipetakan ke batch yang benar · toggle cepat Selesai/Masih berjalan di daftar & detail project · menu `Pengadaan Medium` pindah ke **AREA KERJA** dan berganti nama **List Pemesanan Medium** (alamat `#/medium` tetap) · impor Excel Form Pemesanan Media dengan pratinjau dan timpa per bulan · sumber Stok Opname bulanan, unduh templat, dan impor opname menjadi stok awal.
+**Yang berubah di v2.3.1:** Gantt Jadwal Produksi dan Rekap Kebutuhan RawMat per Batch per Tahap pindah ke bagian atas Dashboard · tab jadwal berawalan `Project…` ikut terbaca · penanda `MEDIA` di tab jadwal kini dikenali seperti `RawMat` dan tiap kebutuhan dipetakan ke batch yang benar · toggle cepat Selesai/Masih berjalan di daftar & detail project · menu `Pengadaan Medium` pindah ke **AREA KERJA** dan berganti nama **List Pemesanan Medium** (alamat `#/medium` tetap) · impor Excel Form Pemesanan Media dengan pratinjau dan timpa per bulan · sumber Stok Opname bulanan, unduh templat, dan impor opname menjadi stok awal.
 
 ## Memperbarui aplikasi
 - **Backend berubah:** tempel isi baru → **Deploy → Kelola deployment → ✏ → Versi: Versi baru → Deploy** (URL tetap). Jalankan `setupAplikasi` bila ada tab/kolom baru.
@@ -189,8 +189,9 @@ Cek versi backend yang sedang aktif: buka URL `/exec` di tab browser. Isinya `{"
 | Kuota pemicu habis | `matikanPemicuHangat`; sinkron otomatis saat aplikasi dibuka tetap berjalan. |
 | "Simpan ke Drive tidak tersedia di mode demo" | Wajar di mode demo. Setelah tersambung ke backend, laporan tersimpan di folder Monitoring RawMat/Laporan. Unduh PDF tetap bisa di mode demo. |
 | Item Request tidak muncul di project | Kolom **Project** belum ada di tab Item Request, atau namanya berbeda dari nama project di aplikasi (kolom Project di tabel menandai "tidak dikenal"). |
+| Dashboard & Jadwal Produksi kosong, tidak ada project | Nama tab di spreadsheet jadwal tidak diawali "Jadwal" atau "Project". Aplikasi membaca tab yang namanya diawali salah satu kata itu, dengan pemisah bebas: spasi, garis bawah, atau tanda hubung (`Project_Gd43_nOPV1`, `Jadwal nOPV1 Gd 43 Lt.3`, `Arsip Project 4`). Tab bulan (JANUARY, NOVEMBER) dan `Sheet4` memang sengaja dilewati. |
 | Pita kuning "Versi backend dan aplikasi berbeda" | Berkas `.gs` belum diperbarui, atau sudah diganti tapi belum **Deploy versi baru**. Ikuti bagian E1/E2. |
-| Link sumber 3/4 selalu kosong lagi setelah disimpan | Backend lama belum mengenal kolom itu. Sejak v2.3.0 aplikasi memberi pesan merah yang menyebutkannya; perbarui `.gs` lalu Deploy versi baru. |
+| Link sumber 3/4 selalu kosong lagi setelah disimpan | Backend lama belum mengenal kolom itu. Sejak v2.3.1 aplikasi memberi pesan merah yang menyebutkannya; perbarui `.gs` lalu Deploy versi baru. |
 | Sinkron: "Tidak ada tab bernama bulan + tahun" | Spreadsheet Stok Opname tidak punya tab seperti `NOVEMBER 2026`. Perbaiki nama tabnya, atau kosongkan kolom sumber 3. |
 | Stok Opname: "Belum ada data opname dari sinkron" | Kolom sumber **3** belum diisi, atau sinkron belum dijalankan setelah diisi. |
 | Baris opname "belum terpeta ke master material" | Kode/nama item di sheet belum ada di **Material & Stok**. Tambahkan materialnya, atau isi **Alias** agar namanya dikenali. |
