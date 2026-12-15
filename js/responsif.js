@@ -170,7 +170,39 @@
       (p[1] || '').split('&').forEach(function (x) { if (!x) return; var kv = x.split('='); q[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || ''); });
       return { id: seg[0] || '', arg: seg.slice(1), q: q };
     },
-    segarkanDiam: U.debounce(function () { if (Router._ctx && !UI.adaLapis()) Router.tampilkan({ diam: true }); }, 120),
+    /* Gambar ulang diam-diam (data berubah di latar). Ditunda selama pengguna sedang bekerja: mengetik,
+       menyeleksi teks, membuka modal, atau punya isian yang belum disimpan — dicoba lagi tiap 1,2 detik. */
+    segarkanDiam: U.debounce(function () {
+      if (!Router._ctx) return;
+      if (UI.adaLapis() || Router.sibuk()) { clearTimeout(Router._tunda); Router._tunda = setTimeout(Router.segarkanDiam, 1200); return; }
+      Router.tampilkan({ diam: true, pulih: Router.ingatFokus() });
+    }, 120),
+    /* Kotak cari/saring yang sedang fokus: isi, kursor, dan fokusnya dipulihkan sesudah gambar ulang */
+    ingatFokus: function () {
+      var isi = qs('#isi'), a = D.activeElement; if (!isi || !a || !isi.contains(a) || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return null;
+      var sel = a.id ? '#' + a.id : a.getAttribute('data-f') ? '[data-f="' + a.getAttribute('data-f') + '"]' : a.name ? a.tagName.toLowerCase() + '[name="' + a.name + '"]' : a.placeholder ? '[placeholder="' + a.placeholder.replace(/"/g, '') + '"]' : '';
+      if (!sel) return null; var v = a.value, s0 = null, s1 = null; try { s0 = a.selectionStart; s1 = a.selectionEnd; } catch (x) { }
+      return function () {
+        var b = qs(sel, qs('#isi')); if (!b) return;
+        if (b.value !== v) { b.value = v; b.dispatchEvent(new Event('input', { bubbles: true })); }
+        b.focus({ preventScroll: true }); try { if (s0 !== null) b.setSelectionRange(s0, s1); } catch (x) { }
+      };
+    },
+    sibuk: function () {
+      var isi = qs('#isi'), a = D.activeElement, c = this._ctx; if (!isi) return false;
+      if (c && c.kotor && c.kotor()) return true;
+      if (Date.now() - (Router._ketik || 0) < 2500) return true;                       // baru saja mengetik (termasuk di kotak cari)
+      if (a && isi.contains(a) && (a.isContentEditable || a.classList.contains('inp-fisik') || (a.closest('form') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !/^(checkbox|radio|button|submit|reset|file)$/i.test(a.type)))) return true;
+      var sel = W.getSelection && W.getSelection(); if (sel && String(sel).length && isi.contains(sel.anchorNode)) return true;
+      var el = isi.querySelectorAll('form input, form textarea, form select');
+      for (var i = 0; i < el.length; i++) {
+        var x = el[i]; if (x.hasAttribute('data-f') || /^(search|file|button|submit|hidden)$/i.test(x.type)) continue;
+        if (x.tagName === 'SELECT') { var bawaan = 0; for (var j = 0; j < x.options.length; j++) if (x.options[j].defaultSelected) { bawaan = j; break; } if (x.selectedIndex !== bawaan) return true; }
+        else if (/^(checkbox|radio)$/i.test(x.type)) { if (x.checked !== x.defaultChecked) return true; }
+        else if (x.value !== x.defaultValue) return true;
+      }
+      return false;
+    },
     muatUlang: function () { Router.tampilkan({ diam: true, bingkai: true }); },
     lupakan: function () { Object.keys(HST).forEach(function (k) { delete HST[k]; }); },
     tampilkan: function (o) {
@@ -205,6 +237,7 @@
         if (o.diam) W.scrollTo(0, gulir); else if (pindah) W.scrollTo(0, 0);
         if (def.setelah) def.setelah(ctx);
         ctx._nanti.forEach(function (fn) { try { fn(); } catch (x) { if (W.console) console.error(x); } });
+        if (o.pulih) try { o.pulih(); } catch (x) { }
       }, function (er) {
         clearTimeout(tSkel); if (seq !== self.seq) return;
         isi.classList.remove('memuat-ulang');
@@ -216,6 +249,7 @@
     }
   };
   W.addEventListener('hashchange', function () { Router.tampilkan(); });
+  D.addEventListener('keydown', function (e) { var isi = qs('#isi'); if (isi && e.target && isi.contains(e.target)) Router._ketik = Date.now(); }, true);
   var lebarAkhir = W.innerWidth;
   W.addEventListener('resize', U.debounce(function () { if (Math.abs(W.innerWidth - lebarAkhir) < 30) return; lebarAkhir = W.innerWidth; var c = Router._ctx; if (c) c._ulang.forEach(function (fn) { try { fn(); } catch (x) { } }); }, 200));
 

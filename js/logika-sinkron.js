@@ -395,11 +395,13 @@ CC.sinkron = {
     batch: ['no batch', 'batch number', 'batch', 'arr'], expired: ['expired date', 'expired', 'kedaluwarsa'],
     jumlah: ['jumlah qty', 'jumlah', 'qty', 'quantity'], satuan: ['satuan', 'unit'], movement: ['movement erp', 'movement']
   },
-  /* "NOVEMBER 2026", "Maret 2026 " → {bulan:11, tahun:2026}; selain itu null */
+  /* "NOVEMBER 2026", "Maret 2026 ", "DESEMBER-2026", "SO DESEMBER 2026", "DESEMBER 2026 (revisi)"
+     → {bulan, tahun, ym, persis}; selain itu null. persis = nama tepat "BULAN TAHUN" (menang bila ada tab kembar). */
   bulanTab: function (nama) {
-    var x = CC.u.t(nama).replace(/\s+/g, ' ').trim(), m = x.match(/^([A-Za-z]+)\s*(\d{4})$/);
-    if (!m) return null; var b = CC.u.bulanDari(m[1]);
-    return b ? { bulan: b, tahun: +m[2], ym: m[2] + '-' + CC.u.pad(b) } : null;
+    var x = CC.u.t(nama), re = /(^|[^A-Za-z])([A-Za-z]{3,9})[\s_\-.,']*((?:19|20)\d{2})(?!\d)/g, m, hasil = null;
+    while ((m = re.exec(x))) { var b = CC.u.bulanDari(m[2]); if (b) hasil = { bulan: b, tahun: +m[3], ym: m[3] + '-' + CC.u.pad(b) }; }
+    if (hasil) hasil.persis = /^[A-Za-z]+\s*\d{4}$/.test(x);
+    return hasil;
   },
   saringOpname: function (nama) { return !!CC.sinkron.bulanTab(nama); },
   /* Pemeta teks lokasi/gudang → kode gedung memakai tabel Aturan (jenis lokasi_gedung),
@@ -503,19 +505,39 @@ CC.sinkron = {
     };
   },
   saringJadwal: function (nama) { var n = CC.u.t(nama); return CC.sinkron.POLA_TAB_JADWAL.test(n) || CC.sinkron.POLA_TAB_DETAIL.test(n); },
+  /* Real time: sumber yang berubah sejak sinkron terakhirnya, dari waktu ubah berkas (Drive).
+     env.sumber.waktuUbah(id, segar) → ms (0 = tidak diketahui); env.mtimeAmbil() → { id: ms saat dibaca terakhir }. */
+  KODE_SUMBER: { T: 'id_sumber_transaksi', J: 'id_sumber_jadwal', O: 'id_sumber_opname' },
+  perluSinkron: function (S, segar) {
+    var env = CC.env, out = { berubah: [], jalan: !!(env.sinkronJalan && env.sinkronJalan()) };
+    if (S.mode !== 'trial' || !env.sumber.waktuUbah || !env.mtimeAmbil) return out;
+    var lalu = env.mtimeAmbil() || {};
+    Object.keys(CC.sinkron.KODE_SUMBER).forEach(function (k) {
+      var id = CC.sinkron.ambilId(S[CC.sinkron.KODE_SUMBER[k]]); if (!id) return;
+      var mt = +env.sumber.waktuUbah(id, segar) || 0;
+      if (mt && mt > (+lalu[id] || 0)) out.berubah.push(k);
+    });
+    return out;
+  },
   ambilId: function (v) { var s = CC.u.t(v), m = s.match(/\/d\/([A-Za-z0-9_\-]{20,})/); return m ? m[1] : s; },
 
   /* ---------------- Jalankan sinkron (FR-03) ---------------- */
   jalankan: function (ctx, p) {
-    var env = CC.env, S = CC.setting(), t0 = Date.now(), dry = !!p.dryRun, waktu = CC.sekarang(), oleh = ctx.user ? ctx.user.username : 'pemicu';
+    var env = CC.env, S = CC.setting(), t0 = Date.now(), dry = !!p.dryRun, waktu = CC.sekarang(), oleh = ctx.user ? ctx.user.username : (ctx.pelaku || 'pemicu');
     if (S.mode === 'golive' && !p.paksa) throw CC.galat('VALIDATION', 'Mode go-live: sinkron spreadsheet sudah dihentikan. Aplikasi menjadi satu-satunya jalur input.');
     var idT = CC.sinkron.ambilId(S.id_sumber_transaksi), idJ = CC.sinkron.ambilId(S.id_sumber_jadwal), idO = CC.sinkron.ambilId(S.id_sumber_opname);
     if (!idT && !idJ && !idO) throw CC.galat('VALIDATION', 'ID spreadsheet sumber belum diisi. Buka Koneksi & Sinkron → Sumber data.');
+    /* Sinkron sebagian (real time): hanya spreadsheet yang berubah, mis. p.sumber = ['T'] */
+    var penuh = !p.sumber || !p.sumber.length;
+    if (!penuh) { if (p.sumber.indexOf('T') < 0) idT = ''; if (p.sumber.indexOf('J') < 0) idJ = ''; if (p.sumber.indexOf('O') < 0) idO = ''; }
+    if (!idT && !idJ && !idO) return { dryRun: dry, waktu: waktu, durasi: 0, status: 'lewati', laporan: [] };
+    /* Waktu ubah dicatat SEBELUM dibaca: perubahan selama membaca akan terdeteksi lagi pada cek berikutnya. */
+    var mtBaru = {}, catatMt = function (id) { if (env.sumber.waktuUbah) { var mt = +env.sumber.waktuUbah(id, true) || 0; if (mt) mtBaru[id] = mt; } };
     var aliasTab = CC.u.json(S.alias_tab, {}), th = +S.tahun_data || 2026, mode = S.tanggal_ambigu === 'tandai' ? 'tandai' : 'otomatis';
     var lap = [], baca = { tx: {}, lain: {}, jadwal: null, detail: null, opname: null };
     // ---- 1. BACA (di luar lock) ----
     if (idT) {
-      var srcT = null; try { srcT = env.sumber.baca(idT, CC.sinkron.saringTransaksi(aliasTab)); } catch (e) { lap.push({ sumber: 'Spreadsheet Transaksi', status: 'gagal', pesan: 'Tidak bisa dibuka: ' + e.message }); }
+      var srcT = null; catatMt(idT); try { srcT = env.sumber.baca(idT, CC.sinkron.saringTransaksi(aliasTab)); } catch (e) { delete mtBaru[idT]; lap.push({ sumber: 'Spreadsheet Transaksi', status: 'gagal', pesan: 'Tidak bisa dibuka: ' + e.message }); }
       if (srcT) {
         ['keluar', 'masuk', 'keluar_medium', 'masuk_medium'].forEach(function (j) {
           var tab = CC.sinkron.temukanTab(srcT.tabs, j, aliasTab);
@@ -534,7 +556,7 @@ CC.sinkron = {
       }
     }
     if (idJ) {
-      var srcJ = null; try { srcJ = env.sumber.baca(idJ, CC.sinkron.saringJadwal); } catch (e2) { lap.push({ sumber: 'Spreadsheet Jadwal', status: 'gagal', pesan: 'Tidak bisa dibuka: ' + e2.message }); }
+      var srcJ = null; catatMt(idJ); try { srcJ = env.sumber.baca(idJ, CC.sinkron.saringJadwal); } catch (e2) { delete mtBaru[idJ]; lap.push({ sumber: 'Spreadsheet Jadwal', status: 'gagal', pesan: 'Tidak bisa dibuka: ' + e2.message }); }
       if (srcJ) {
         baca.jadwal = [];
         srcJ.tabs.forEach(function (tab) {
@@ -548,13 +570,17 @@ CC.sinkron = {
        dan tetap ringan). Hasilnya masuk cermin baca-saja Opname_Sumber — tidak langsung
        menjadi stok awal; itu butuh persetujuan di menu Stok Opname. */
     if (idO) {
-      var srcO = null; try { srcO = env.sumber.baca(idO, CC.sinkron.saringOpname); } catch (e3) { lap.push({ sumber: 'Spreadsheet Stok Opname', status: 'gagal', pesan: 'Tidak bisa dibuka: ' + e3.message }); }
+      var srcO = null; catatMt(idO); try { srcO = env.sumber.baca(idO, CC.sinkron.saringOpname); } catch (e3) { delete mtBaru[idO]; lap.push({ sumber: 'Spreadsheet Stok Opname', status: 'gagal', pesan: 'Tidak bisa dibuka: ' + e3.message }); }
       if (srcO) {
         var kandTab = srcO.tabs.map(function (tb) { return { tb: tb, b: CC.sinkron.bulanTab(tb.nama) }; }).filter(function (x) { return x.b; })
-          .sort(function (a, b2) { return a.b.ym < b2.b.ym ? -1 : a.b.ym > b2.b.ym ? 1 : 0; });
+          .sort(function (a, b2) { return a.b.ym < b2.b.ym ? -1 : a.b.ym > b2.b.ym ? 1 : (a.b.persis === b2.b.persis ? 0 : a.b.persis ? 1 : -1); });
         var pilih = kandTab[kandTab.length - 1];
+        var kembar = pilih ? kandTab.filter(function (x) { return x.b.ym === pilih.b.ym; }) : [];
         if (!pilih) lap.push({ sumber: 'Stok Opname', status: 'tab_tidak_ada', pesan: 'Tidak ada tab bernama bulan + tahun (mis. "NOVEMBER 2026").' });
-        else baca.opname = CC.sinkron.bacaOpname(pilih.tb.values, CC.u.t(pilih.tb.nama), { raw: pilih.tb.raw, gedungDari: CC.sinkron.resolverGedung(), tersedia: kandTab.map(function (x) { return x.b.ym; }) });
+        else {
+          baca.opname = CC.sinkron.bacaOpname(pilih.tb.values, CC.u.t(pilih.tb.nama), { raw: pilih.tb.raw, gedungDari: CC.sinkron.resolverGedung(), tersedia: kandTab.map(function (x) { return x.b.ym; }) });
+          if (kembar.length > 1) baca.opname.masalah.unshift(kembar.length + ' tab untuk bulan yang sama (' + kembar.map(function (x) { return '"' + CC.u.t(x.tb.nama) + '"'; }).join(', ') + '); yang dipakai "' + CC.u.t(pilih.tb.nama) + '".');
+        }
       }
     }
     // ---- 2. TULIS (lock singkat) ----
@@ -565,7 +591,7 @@ CC.sinkron = {
       });
       Object.keys(baca.lain).forEach(function (j) {
         var b = baca.lain[j], r;
-        if (j === 'saldo') { var tetap = CC.env.db.all('Saldo_Cepat').filter(function (x) { return x.sumber !== 'sheet'; }); r = CC.sinkron.ganti('Saldo_Cepat', tetap.concat(b.rows), dry); }
+        if (j === 'saldo') { var tetap = CC.env.db.all('Saldo_Cepat').filter(function (x) { return x.sumber !== 'sheet'; }); r = CC.sinkron.ganti('Saldo_Cepat', tetap.concat(b.rows), dry); r.dibaca = b.rows.length; }
         else r = CC.sinkron.upsert(b.tabel, b.rows, function () { return true; }, dry, waktu, false);
         lap.push({ sumber: CC.sinkron.NAMA[j], tab: b.tab, status: 'ok', dibaca: r.dibaca, baru: r.baru, berubah: r.berubah, hilang: r.hilang, kembali: r.kembali });
       });
@@ -590,7 +616,7 @@ CC.sinkron = {
       if (baca.opname) {
         var o = baca.opname, r5 = CC.sinkron.ganti('Opname_Sumber', o.rows, dry);
         lap.push({ sumber: 'Stok Opname', tab: o.tab, status: 'ok', dibaca: o.rows.length, baru: r5.sama ? 0 : r5.baru, berubah: r5.sama ? 0 : 1, hilang: r5.hilang, kembali: 0,
-          pesan: (o.tgl_akhir ? 'opname s.d. ' + o.tgl_akhir + ' · ' : '') + o.seksi.length + ' ruangan · ' + o.masalah.length + ' catatan · belum menjadi stok awal (perlu disetujui di menu Stok Opname)' });
+          pesan: (o.tgl_akhir ? 'opname s.d. ' + o.tgl_akhir + ' · ' : '') + o.seksi.length + ' ruangan · ' + o.masalah.length + ' catatan' + (o.masalah.length ? ' (' + o.masalah[0].slice(0, 160) + (o.masalah.length > 1 ? ' …' : '') + ')' : '') + ' · belum menjadi stok awal (perlu disetujui di menu Stok Opname)' });
       }
       if (baca.detail) {
         var ag = baca.detail.map(function (a, i) { return { id: 'AG-' + i, tanggal: a.tanggal, gedung: a.gedung, kegiatan: a.kegiatan, kode_batch: a.kode_batch, personil: a.personil, sumber: 'detail_jadwal' }; });
@@ -599,8 +625,12 @@ CC.sinkron = {
       }
       var durasi = Date.now() - t0, gagal = lap.some(function (l) { return l.status === 'gagal'; });
       if (!dry) {
-        CC.env.db.insert('Log_Sinkron', lap.map(function (l) { return { id: CC.id('LS'), waktu: waktu, sumber: l.sumber + (l.tab ? ' (' + l.tab + ')' : ''), baris_dibaca: l.dibaca || 0, baru: l.baru || 0, berubah: l.berubah || 0, hilang: l.hilang || 0, kembali: l.kembali || 0, durasi_ms: durasi, status: l.status, pesan: l.pesan || '', oleh: oleh, dry_run: 'FALSE' }; }));
-        CC.env.setProp('SINKRON_TERAKHIR', JSON.stringify({ waktu: waktu, ms: Date.now(), status: gagal ? 'sebagian' : 'berhasil', durasi: durasi, oleh: oleh }));
+        /* Sinkron otomatis (real time) hanya mencatat sumber yang benar-benar berubah atau gagal, agar Log_Sinkron tidak membengkak. */
+        var catat = p.otomatis ? lap.filter(function (l) { return l.status === 'gagal' || l.baru || l.berubah || l.hilang || l.kembali; }) : lap;
+        CC.env.db.insert('Log_Sinkron', catat.map(function (l) { return { id: CC.id('LS'), waktu: waktu, sumber: l.sumber + (l.tab ? ' (' + l.tab + ')' : ''), baris_dibaca: l.dibaca || 0, baru: l.baru || 0, berubah: l.berubah || 0, hilang: l.hilang || 0, kembali: l.kembali || 0, durasi_ms: durasi, status: l.status, pesan: l.pesan || '', oleh: oleh, dry_run: 'FALSE' }; }));
+        var sjLama = CC.u.json(env.prop('SINKRON_TERAKHIR'), {}) || {};
+        CC.env.setProp('SINKRON_TERAKHIR', JSON.stringify({ waktu: waktu, ms: Date.now(), status: gagal ? 'sebagian' : 'berhasil', durasi: durasi, oleh: oleh, penuhMs: penuh ? Date.now() : (sjLama.penuhMs || sjLama.ms || 0), sumber: penuh ? '' : p.sumber.join(',') }));
+        if (env.mtimeSimpan && Object.keys(mtBaru).length) env.mtimeSimpan(mtBaru);
       }
       return { dryRun: dry, waktu: waktu, durasi: durasi, status: gagal ? 'sebagian' : 'berhasil', laporan: lap };
     };

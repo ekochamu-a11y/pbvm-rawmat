@@ -1,4 +1,4 @@
-# Panduan Instalasi — Monitoring Raw Material PBVM v2.3.2
+# Panduan Instalasi — Monitoring Raw Material PBVM v2.4.0
 
 Aplikasi ini terdiri dari dua bagian:
 
@@ -9,7 +9,7 @@ Aplikasi ini terdiri dari dua bagian:
 
 Perkiraan waktu: 45–60 menit. Kerjakan di laptop.
 
-> **Sudah memasang versi sebelumnya (Tahap A)?** Langsung ke bagian **E. Memperbarui dari versi sebelumnya**.
+> **Sudah memasang v2.3.2?** Langsung ke bagian **E3. Memperbarui v2.3.2 → v2.4.0**. Versi lebih lama: bagian **E1**.
 
 > **Mode demo.** Selama `js/config.js` belum diisi alamat backend, aplikasi berjalan dalam mode demo dengan data contoh di peramban. Akun demo: `supervisor`, `staf1`, `manajemen`, semuanya dengan PIN `123456`. Anda juga bisa membuka mode demo kapan saja dengan menambahkan `?demo=1` di alamat.
 
@@ -83,7 +83,7 @@ Buat repository **Public** di <https://github.com/new> tanpa README. Buka PowerS
 ```bash
 git init
 git add .
-git commit -m "Monitoring RawMat PBVM v2.3.2"
+git commit -m "Monitoring RawMat PBVM v2.4.0"
 git branch -M main
 git remote add origin https://github.com/USERNAME/pbvm-rawmat.git
 git push -u origin main
@@ -138,7 +138,7 @@ Android/Chrome: menu ⋮ → **Instal aplikasi**. iPhone/Safari: **Bagikan → T
 | `setupAplikasi` | Setup awal / tambah kolom baru setelah pembaruan (aman diulang) |
 | `resetPinAdmin` | Admin lupa PIN atau terkunci; PIN baru tampil di log |
 | `bersihkanCache` | Setelah mengedit spreadsheet database secara langsung (tanpa ini perubahan terlihat ≤ 1 jam) |
-| `pasangPemicu` | Pasang ulang pemicu sinkron 30 menit, hangat 1 menit (jam kerja), cadangan mingguan |
+| `pasangPemicu` | Pasang ulang pemicu sinkron penuh 30 menit (pengaman; perubahan sumber sudah dideteksi real time saat aplikasi terbuka), hangat 1 menit (jam kerja), cadangan mingguan |
 | `matikanPemicuHangat` / `nyalakanPemicuHangat` | Hemat kuota pemicu (akun gratis ±90 menit/hari) |
 | `rotasiKunciToken` | Keluarkan semua sesi |
 | `cekPerforma` | Ringkasan cache & versi data |
@@ -150,17 +150,17 @@ Android/Chrome: menu ⋮ → **Instal aplikasi**. iPhone/Safari: **Bagikan → T
 4. **Frontend:** salin isi ZIP baru ke folder repository Anda, **kecuali `js/config.js`** (biarkan berkas lama yang sudah berisi URL `/exec`). Lalu `git add .` → `git commit -m "v2.2.0"` → `git push`.
 5. Buka aplikasi dan tekan **Ctrl+Shift+R**. Versi di kiri bawah sidebar harus **v2.2.0**.
 
-## E1. Memperbarui dari Tahap A (v2.0.0-A) langsung ke v2.3.2
+## E1. Memperbarui dari Tahap A (v2.0.0-A) langsung ke v2.4.0
 Cek versi backend yang sedang aktif: buka URL `/exec` di tab browser. Isinya `{"ok":true,"data":{…,"versi":"…"}}` — angka itulah versi backend sebenarnya. Angka di sidebar aplikasi bisa menyesatkan bila backend lama tidak melaporkan versinya.
 
-1. **Ganti isi** `Kode.gs`, `Logika_1_Inti`, `Logika_2_Sinkron`, `Logika_3_Model`, `Logika_4_Aksi` dengan berkas v2.3.2.
+1. **Ganti isi** `Kode.gs`, `Logika_1_Inti`, `Logika_2_Sinkron`, `Logika_3_Model`, `Logika_4_Aksi` dengan berkas v2.4.0.
 2. **Tambah berkas skrip baru** `Logika_5_Pengadaan` (belum ada di Tahap A) lalu tempel isinya.
 3. `appsscript.json` tidak berubah.
 4. **Deploy → Kelola deployment → ✏ → Versi: Versi baru → Deploy**. URL `/exec` tetap.
 5. Jalankan **`setupAplikasi`** sekali — aman diulang; PIN, rahasia, dan data lama tidak ditimpa. Ini membuat semua tab baru sejak Tahap A (`Medium_*`, `Opname_Sumber`, kolom tambahan `Project_Batch`) dan setting baru (`id_sumber_opname`, `id_sumber_medium`).
-6. Buka `/exec` lagi — harus tertulis `"versi":"2.3.2"`.
+6. Buka `/exec` lagi — harus tertulis `"versi":"2.4.0"`.
 7. **Frontend:** salin isi ZIP baru ke repository, kecuali `js/config.js`, lalu push.
-8. Buka aplikasi, tekan **Ctrl+Shift+R**. Bila versi backend dan frontend berbeda, aplikasi kini menampilkan **pita peringatan kuning** di bagian atas — kalau pita itu muncul, langkah 4 atau 5 belum selesai.
+8. Buka aplikasi, tekan **Ctrl+Shift+R**. Versi di kiri bawah sidebar harus **v2.4.0**. Bila versi backend dan frontend berbeda, aplikasi kini menampilkan **pita peringatan kuning** di bagian atas — kalau pita itu muncul, langkah 4 atau 5 belum selesai.
 
 ## E2. Memperbarui v2.2.0 → v2.3.2 (Revisi 1 client)
 1. **Backend:** ganti isi **`Logika_1_Inti.gs`, `Logika_2_Sinkron.gs`, `Logika_3_Model.gs`, `Logika_4_Aksi.gs`, dan `Logika_5_Pengadaan.gs`** dengan berkas baru. `Kode.gs` dan `appsscript.json` **tidak berubah**.
@@ -171,6 +171,21 @@ Cek versi backend yang sedang aktif: buka URL `/exec` di tab browser. Isinya `{"
 6. Buka **Koneksi & Sinkron → Sumber data**, isi kolom **3 · Stok Opname bulanan** bila dipakai, **Simpan sumber data**, lalu **Sinkron sekarang**.
 
 **Yang berubah di v2.3.2:** Gantt Jadwal Produksi dan Rekap Kebutuhan RawMat per Batch per Tahap pindah ke bagian atas Dashboard · tab jadwal berawalan `Project…` ikut terbaca · penanda `MEDIA` di tab jadwal kini dikenali seperti `RawMat` dan tiap kebutuhan dipetakan ke batch yang benar · toggle cepat Selesai/Masih berjalan di daftar & detail project · menu `Pengadaan Medium` pindah ke **AREA KERJA** dan berganti nama **List Pemesanan Medium** (alamat `#/medium` tetap) · impor Excel Form Pemesanan Media dengan pratinjau dan timpa per bulan · sumber Stok Opname bulanan, unduh templat, dan impor opname menjadi stok awal.
+
+## E3. Memperbarui v2.3.2 → v2.4.0 (real time + perbaikan)
+1. **Backend:** ganti isi **keenam berkas** `Kode.gs`, `Logika_1_Inti.gs` sampai `Logika_5_Pengadaan.gs` dengan berkas v2.4.0 (`Logika_5` isinya sama, ditempel ulang agar tidak ada yang tertinggal). `appsscript.json` **tidak berubah**.
+2. **Deploy → Kelola deployment → ✏ → Versi: Versi baru → Deploy** (URL `/exec` tetap sama). Bila Google meminta izin lagi, izinkan.
+3. (Disarankan) Jalankan **`setupAplikasi`** sekali — aman diulang. Ini menambah baris setting baru `jeda_live`. Kolom baru `periode` di tab `Stok_Awal` dibuat otomatis saat pertama dipakai.
+4. Buka URL `/exec` di tab baru — harus tertulis `"versi":"2.4.0"` (versi sebelumnya keliru menulis `2.0.0-A` di sini).
+5. **Frontend:** salin isi ZIP baru ke folder repository, **kecuali `js/config.js`**, lalu `git add .` → `git commit -m "v2.4.0"` → `git push`. Buka aplikasi, tekan **Ctrl+Shift+R**; versi di kiri bawah sidebar harus **v2.4.0**.
+
+**Yang berubah di v2.4.0:**
+- **Sinkron real time.** Saat aplikasi terbuka, aplikasi mengecek perubahan tiap **4 detik** (bisa diatur 3–60 detik di **Pengaturan → Aturan aplikasi → Cek perubahan real time**). Data yang diubah pengguna lain langsung tampil tanpa muat ulang. Spreadsheet sumber yang diedit client (Transaksi, Jadwal, Stok Opname) terdeteksi dari waktu ubah berkasnya, lalu **hanya spreadsheet itu** yang disinkron. Lama sinkron mengikuti ukuran spreadsheet; lihat kolom durasi di Koneksi & Sinkron. Sinkron penuh tiap 30 menit tetap berjalan sebagai pengaman. Tab yang tidak dibuka dicek tiap 45 detik.
+- Layar **tidak** disegarkan selama pengguna sedang mengetik, memilih teks, membuka jendela isian, atau punya isian/hitungan opname yang belum disimpan. Layar disegarkan setelah disimpan atau setelah pengguna berhenti mengetik. Kotak cari tetap fokus dengan isinya.
+- **Perbaikan: List Pemesanan Medium dan Item Request & PR memuat tanpa henti** (permintaan gagal dikirim di peramban). Kini terbuka normal dan hasilnya di-cache server.
+- **Perbaikan stok opname:** material yang dihitung di beberapa ruangan pada hari berbeda kini dijumlahkan (sebelumnya hanya baris bertanggal terakhir yang terhitung). Menyimpan ulang opname bulan yang sama mengganti hasil sebelumnya, tidak menambah.
+- Nama tab opname lebih longgar: `DESEMBER 2026`, `Desember 2026`, `DES 2026`, `DESEMBER-2026`, `SO DESEMBER 2026`, `DESEMBER 2026 (revisi)` semua dikenali. Bila ada dua tab untuk bulan yang sama, yang namanya persis "BULAN TAHUN" dipakai dan laporan sinkron menyebutkannya.
+- Laporan sinkron Saldo RawMat kini menghitung baris dari sheet saja (sebelumnya baris manual ikut terhitung).
 
 ## Memperbarui aplikasi
 - **Backend berubah:** tempel isi baru → **Deploy → Kelola deployment → ✏ → Versi: Versi baru → Deploy** (URL tetap). Jalankan `setupAplikasi` bila ada tab/kolom baru.
@@ -195,8 +210,12 @@ Cek versi backend yang sedang aktif: buka URL `/exec` di tab browser. Isinya `{"
 | Dashboard & Jadwal Produksi kosong, tidak ada project | Nama tab di spreadsheet jadwal tidak diawali "Jadwal" atau "Project". Aplikasi membaca tab yang namanya diawali salah satu kata itu, dengan pemisah bebas: spasi, garis bawah, atau tanda hubung (`Project_Gd43_nOPV1`, `Jadwal nOPV1 Gd 43 Lt.3`, `Arsip Project 4`). Tab bulan (JANUARY, NOVEMBER) dan `Sheet4` memang sengaja dilewati. |
 | Pita kuning "Versi backend dan aplikasi berbeda" | Berkas `.gs` belum diperbarui, atau sudah diganti tapi belum **Deploy versi baru**. Ikuti bagian E1/E2. |
 | Link sumber 3/4 selalu kosong lagi setelah disimpan | Backend lama belum mengenal kolom itu. Sejak v2.3.2 aplikasi memberi pesan merah yang menyebutkannya; perbarui `.gs` lalu Deploy versi baru. |
-| Sinkron: "Tidak ada tab bernama bulan + tahun" | Spreadsheet Stok Opname tidak punya tab seperti `NOVEMBER 2026`. Perbaiki nama tabnya, atau kosongkan kolom sumber 3. |
+| Sinkron: "Tidak ada tab bernama bulan + tahun" | Spreadsheet Stok Opname tidak punya tab berisi nama bulan + tahun 4 angka (mis. `DESEMBER 2026`, `SO DESEMBER 2026`). Perbaiki nama tabnya, atau kosongkan kolom sumber 3. |
+| Opname bulan baru tidak terbaca, yang muncul bulan lama | Tahun di nama tab harus 4 angka (`DESEMBER 2026`, bukan `DES 26`). Lihat nama tab yang dipakai di laporan Koneksi & Sinkron. |
 | Stok Opname: "Belum ada data opname dari sinkron" | Kolom sumber **3** belum diisi, atau sinkron belum dijalankan setelah diisi. |
 | Baris opname "belum terpeta ke master material" | Kode/nama item di sheet belum ada di **Material & Stok**. Tambahkan materialnya, atau isi **Alias** agar namanya dikenali. |
 | Impor Medium: "Tidak ada baris yang terbaca" | Berkas tidak memuat lembar **Permintaan Media**, atau judul kolomnya berubah. Lembar tersembunyi memang tidak dibaca. |
 | Kebutuhan Medium PO tidak dihitung | PO belum punya tipe/master medium. Atur di Detail Project → tab Item Request & Medium. |
+| Edit di spreadsheet sumber belum muncul dalam beberapa detik | Pastikan mode **Trial**, link sumber terisi, dan akun pemilik punya akses ke spreadsheet itu. Google kadang menunda pencatatan waktu ubah berkas beberapa detik. Spreadsheet besar butuh waktu baca lebih lama (lihat durasi di Koneksi & Sinkron). Tombol **Sinkron sekarang** tetap bisa dipakai. |
+| Layar tidak ikut berubah padahal data sudah berubah | Disengaja saat Anda sedang mengetik, ada jendela isian terbuka, atau ada isian yang belum disimpan. Simpan atau batalkan isian; layar segar dalam beberapa detik. |
+| Kuota Apps Script terasa cepat habis | Naikkan **Cek perubahan real time** (mis. 10 detik) di Pengaturan → Aturan aplikasi. Cek ringan ini tidak membaca Script Properties dan hanya membuka Drive paling sering tiap 3 detik untuk semua pengguna sekaligus. |

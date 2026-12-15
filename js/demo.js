@@ -39,7 +39,7 @@
   function wib() { return new Date(Date.now() + 7 * 3600000).toISOString(); }
 
   /* ---------- DB di memori + simpan ke localStorage (padat: kolom × baris) ---------- */
-  var T = {}, IDX = {}, PROPS = {}, CACHE = {}, staging = null, dalamKunci = false, penyimpanAktif = true;
+  var T = {}, IDX = {}, PROPS = {}, CACHE = {}, staging = null, dalamKunci = false, penyimpanAktif = true, VER = 1, SINKRON_JALAN = false;
   function kunciTabel(t) { return (CC.SKEMA[t] && CC.SKEMA[t].key) || 'id'; }
   function rapikan(t, r) { var o = {}; (CC.SKEMA[t] ? CC.SKEMA[t].kolom : Object.keys(r)).forEach(function (k) { var v = r[k]; o[k] = v === undefined || v === null ? '' : (typeof v === 'object' ? JSON.stringify(v) : v); }); return o; }
   function tabel(t) { if (staging && staging[t]) return staging[t]; if (!T[t]) T[t] = []; return T[t]; }
@@ -56,7 +56,7 @@
   function kunci(fn) {
     if (dalamKunci) return fn();                                // masuk ulang (sinkron memanggil lock di dalam aksi)
     dalamKunci = true; staging = {}; var propLama = Object.assign({}, PROPS);
-    try { var r = fn(); Object.keys(staging).forEach(function (t) { T[t] = staging[t]; }); return r; }
+    try { var r = fn(); var naik = Object.keys(staging).some(function (t) { return !CC.TANPA_BUMP[t]; }); Object.keys(staging).forEach(function (t) { T[t] = staging[t]; }); if (naik) VER++; return r; }
     catch (e) { PROPS = propLama; CC.model.reset(); throw e; }   // gagal = tidak ada yang tertulis
     finally { staging = null; dalamKunci = false; IDX = {}; simpanNanti(); }
   }
@@ -91,7 +91,13 @@
     cacheGet: function (k) { var c = CACHE[k]; if (!c || c.s < Date.now()) return null; return c.v; },
     cachePut: function (k, v, ttl) { CACHE[k] = { v: String(v), s: Date.now() + (ttl || 600) * 1000 }; },
     log: function (m) { if (W.console) console.warn('[demo] ' + m); },
-    sumber: { baca: function (id, saring) { var src = id === DEMO_ID.T ? W.DEMO_SUMBER.transaksi : id === DEMO_ID.J ? W.DEMO_SUMBER.jadwal : id === DEMO_ID.O ? W.DEMO_SUMBER.opname : null; if (!src) throw new Error('Spreadsheet tidak ditemukan atau tidak bisa dibuka.'); return { nama: src.nama, tabs: src.tabs.filter(function (t) { return !saring || saring(t.nama); }) }; } }
+    versiData: function () { return 'd' + VER; },
+    mtimeAmbil: function () { return CC.u.json(PROPS.SUMBER_MTIME, {}) || {}; },
+    mtimeSimpan: function (baru) { var v = CC.u.json(PROPS.SUMBER_MTIME, {}) || {}; Object.keys(baru).forEach(function (k) { v[k] = baru[k]; }); PROPS.SUMBER_MTIME = JSON.stringify(v); },
+    sinkronMulai: function () { if (SINKRON_JALAN) return false; SINKRON_JALAN = true; return true; },
+    sinkronSelesai: function () { SINKRON_JALAN = false; },
+    sinkronJalan: function () { return SINKRON_JALAN; },
+    sumber: { waktuUbah: function (id) { var ada = id === DEMO_ID.T || id === DEMO_ID.J || id === DEMO_ID.O; return ada ? ((W.DEMO_MTIME || {})[id] || 1) : 0; }, baca: function (id, saring) { var src = id === DEMO_ID.T ? W.DEMO_SUMBER.transaksi : id === DEMO_ID.J ? W.DEMO_SUMBER.jadwal : id === DEMO_ID.O ? W.DEMO_SUMBER.opname : null; if (!src) throw new Error('Spreadsheet tidak ditemukan atau tidak bisa dibuka.'); return { nama: src.nama, tabs: src.tabs.filter(function (t) { return !saring || saring(t.nama); }) }; } }
   };
 
   /* ---------- Tiruan doPost: batch, _sesudah, ms, v ---------- */
@@ -100,10 +106,15 @@
     var t0 = performance.now(), res;
     try {
       if (req.action === 'batch') {
-        res = { ok: true, data: ((req.payload || {}).calls || []).slice(0, 10).map(function (c) { var a = CC.A[c.action]; if (!a || a.tulis || c.action === 'sinkron.jalankan') return { ok: false, error: { code: 'VALIDATION', message: 'Batch hanya untuk aksi baca.' } }; return jalankan({ action: c.action, token: req.token, payload: c.payload || {} }); }) };
+        res = { ok: true, data: ((req.payload || {}).calls || []).slice(0, 10).map(function (c) { var a = CC.A[c.action]; if (!a || a.tulis || c.action === 'sinkron.jalankan' || c.action === 'sinkron.otomatis') return { ok: false, error: { code: 'VALIDATION', message: 'Batch hanya untuk aksi baca.' } }; return jalankan({ action: c.action, token: req.token, payload: c.payload || {} }); }) };
+      } else if (req.action === 'live.cek') {
+        var tk = CC.auth.verifikasi(req.token), S = CC.setting();
+        res = !tk ? { ok: false, error: { code: 'AUTH_REQUIRED', message: 'Sesi berakhir. Silakan masuk lagi.' } }
+          : { ok: true, data: { ver: CC.env.versiData(), jeda: Math.min(60, Math.max(3, +S.jeda_live || 4)), mode: S.mode, perluToken: false, src: S.mode === 'trial' ? CC.sinkron.perluSinkron(S, false) : undefined } };
       } else {
         var ses = req.payload && req.payload._sesudah; if (ses) delete req.payload._sesudah;
         res = jalankan(req);
+        if (res.ok && ((CC.A[req.action] || {}).tulis || req.action === 'sinkron.jalankan')) res.dv = CC.env.versiData();
         if (res.ok && ses) { var tok = res.tokenBaru || (res.data && res.data.token) || req.token; res.sesudah = ses.slice(0, 6).map(function (c) { var a = CC.A[c[0]]; if (!a || a.tulis) return { ok: false, error: { code: 'VALIDATION', message: '_sesudah hanya untuk aksi baca.' } }; return jalankan({ action: c[0], token: tok, payload: c[1] || {} }); }); }
       }
     } catch (e) { res = { ok: false, error: { code: 'SERVER', message: e.message } }; if (W.console) console.error(e); }

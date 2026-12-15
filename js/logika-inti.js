@@ -5,7 +5,7 @@
  * (adaptor server di Kode.gs, adaptor demo di js/demo.js, adaptor uji Node).
  * ===================================================================== */
 var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
-CC.VERSI = '2.3.2';
+CC.VERSI = '2.4.0';
 CC.A = CC.A || {};
 
 /* ------------------------------------------------------------------ */
@@ -21,7 +21,7 @@ CC.SKEMA = {
   Project_Template: { key: 'id', kolom: ['id', 'project_id', 'nama_di_jadwal', 'tahap', 'jumlah', 'aktif'] },
   Master_Material: { key: 'kode', kolom: ['kode', 'nama_erp', 'satuan_baku', 'kategori', 'stok_min', 'alias_jadwal', 'aktif', 'catatan', 'waktu'] },
   Alias_Material: { key: 'id', kolom: ['id', 'project_id', 'nama_di_jadwal', 'kode_material', 'aktif'] },
-  Stok_Awal: { key: 'id', kolom: ['id', 'gedung', 'kode_material', 'jumlah', 'satuan', 'tanggal_hitung', 'arr', 'lokasi', 'rak', 'sumber', 'sesi_opname_id', 'aktif', 'dicatat_oleh', 'waktu'] },
+  Stok_Awal: { key: 'id', kolom: ['id', 'gedung', 'kode_material', 'jumlah', 'satuan', 'tanggal_hitung', 'arr', 'lokasi', 'rak', 'sumber', 'sesi_opname_id', 'aktif', 'dicatat_oleh', 'waktu', 'periode'] },
   Saldo_Cepat: { key: 'id', kolom: ['id', 'gedung', 'nama_di_jadwal', 'kode_barang', 'nama_barang', 'jumlah', 'satuan', 'minimum', 'arr', 'lokasi', 'rak', 'tanggal_saldo', 'sumber', 'aktif', 'oleh', 'waktu'] },
   Kebutuhan_Project: { key: 'id', kolom: ['id', 'project_id', 'po_label', 'tanggal', 'nama_di_jadwal', 'jumlah', 'tahap', 'sumber'] },
   Jadwal_Tahap: { key: 'id', kolom: ['id', 'project_id', 'po_label', 'kode_batch', 'jalur', 'tanggal', 'tahap', 'teks_asli', 'sumber'] },
@@ -61,7 +61,8 @@ CC.SETTING_BAWAAN = [
   ['id_sumber_jadwal', '', 'ID/URL spreadsheet Jadwal Preparasi'],
   ['id_sumber_opname', '', 'ID/URL spreadsheet STOCK OPNAME (satu tab per bulan, mis. "NOVEMBER 2026")'],
   ['id_sumber_medium', '', 'ID/URL spreadsheet Form Pemesanan Media — kosongkan selama berkasnya masih diimpor manual dari Excel'],
-  ['interval_sinkron', '30', 'Menit antar sinkron otomatis'],
+  ['interval_sinkron', '30', 'Menit antar sinkron penuh (jaring pengaman; perubahan spreadsheet sumber sudah dideteksi real time)'],
+  ['jeda_live', '4', 'Detik antar cek perubahan data & spreadsheet sumber saat aplikasi terbuka (3–60)'],
   ['ambang_masuk_tertinggal', '31', 'Hari: peringatan barang masuk tertinggal dari keluar'],
   ['ambang_ir_hari', '60', 'Hari: Item Request In Review/Hold dianggap perlu perhatian'],
   ['jendela_dashboard', '7', 'Hari jendela kesiapan di Dashboard'],

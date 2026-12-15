@@ -22,7 +22,7 @@
     boleh: function (id) { return !!(Sesi.boot && Sesi.boot.menu && Sesi.boot.menu.indexOf(id) > -1); },
     /* ---------- Login ---------- */
     keLogin: function (pesan) {
-      UI.tutupSemua(); MR.Router.lupakan();
+      Live.henti(); UI.tutupSemua(); MR.Router.lupakan();
       var root = D.getElementById('akar'); aplikasi = null;
       var demo = W.DEMO_AKTIF;
       root.innerHTML = '<div class="login-wadah"><form class="login-kartu" novalidate autocomplete="on">' +
@@ -57,7 +57,7 @@
       MR.Layar.sembunyikan(); API.hangatkan('login');
     },
     wajibGantiPin: function (pinLama) {
-      var root = D.getElementById('akar'); aplikasi = null; UI.tutupSemua();
+      Live.henti(); var root = D.getElementById('akar'); aplikasi = null; UI.tutupSemua();
       root.innerHTML = '<div class="login-wadah"><form class="login-kartu" novalidate><img class="logo" src="assets/logo.svg" alt=""><h1>Ganti PIN</h1><p class="sub">Demi keamanan, buat PIN baru sebelum melanjutkan.</p><div class="form">' +
         '<div class="fld" data-k="pin_lama"><label>PIN lama / sementara</label><input class="inp" name="pin_lama" type="password" inputmode="numeric" autocomplete="current-password" value="' + e(pinLama || '') + '"><span class="galat"></span></div>' +
         '<div class="fld" data-k="pin_baru"><label>PIN baru (min. 6 digit)</label><input class="inp" name="pin_baru" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"><span class="galat"></span><span class="bantu">Hindari angka berurutan (123456) atau sama semua (111111).</span></div>' +
@@ -84,7 +84,7 @@
     masukAplikasi: function () {
       App.gambarShell(); var r = MR.Router.parse();
       if (!r.id || !App.boleh(r.id)) MR.Router.ke('dashboard', true); else MR.Router.tampilkan();
-      MR.Layar.sembunyikan(); App.setelahMasuk();
+      MR.Layar.sembunyikan(); App.setelahMasuk(); Live.mulai();
     },
     gambarShell: function () {
       var root = D.getElementById('akar'), me = Sesi.me || {};
@@ -119,7 +119,7 @@
       set('kesiapan', bg.kurang); set('validasi', bg.penting); set('opname', bg.opname);
       var t = D.getElementById('titik-notif'); if (t) t.classList.toggle('sembunyi', !bg.perhatian);
       var ks = D.getElementById('kaki-status'), km = D.getElementById('kaki-mode');
-      if (ks) ks.textContent = 'Monitoring Raw Material PBVM v' + CC_VERSI() + ' · Sinkron terakhir ' + F.relatif(b.sinkron && b.sinkron.waktu);
+      if (ks) ks.textContent = 'Monitoring Raw Material PBVM v' + CC_VERSI() + ' · Sinkron terakhir ' + F.relatif(b.sinkron && b.sinkron.waktu) + (Live.sinkron ? ' · menyinkronkan perubahan spreadsheet…' : '');
       if (km) km.textContent = (b.setting && b.setting.mode === 'golive' ? 'Go-live' : 'Mode Trial') + (W.DEMO_AKTIF ? ' · Demo' : '');
     },
     /* Pil status untuk kepala halaman */
@@ -204,7 +204,7 @@
       var utama = (BAWAH[peran] || BAWAH.viewer).concat(['transaksi', 'validasi', 'project']).filter(App.boleh).slice(0, 5);
       Data.prefetch(utama.reduce(function (a, id) { var d = MR.Router.def(id); return d && d.muat ? a.concat(d.muat({})) : a; }, []));
       var sj = b.sinkron, interval = ((b.setting || {}).interval_sinkron || 30) * 60000;
-      if (!W.DEMO_AKTIF && UIX.bolehTulis() && b.setting && b.setting.mode === 'trial' && (!sj || Date.now() - (sj.ms || 0) > interval)) {
+      if (!W.DEMO_AKTIF && UIX.bolehTulis() && b.setting && b.setting.mode === 'trial' && (!sj || Date.now() - (sj.penuhMs || sj.ms || 0) > interval)) {
         setTimeout(function () { API.panggil('sinkron.jalankan', {}, { diam: true }).then(function (r) { if (r.laporan.some(function (l) { return l.baru || l.berubah || l.hilang || l.kembali; })) { UI.toast('Sinkron otomatis selesai: data diperbarui.', 'ok'); App.segarBoot(); MR.Router.segarkanDiam(); } else App.segarBoot(); }).catch(function () { }); }, 1500);
       }
     },
@@ -222,10 +222,10 @@
       // prefetch niat: kursor/jari mendekat ke menu
       var niat = {};
       ['mouseover', 'touchstart', 'focusin'].forEach(function (ev) { D.addEventListener(ev, function (x) { var a = x.target.closest && x.target.closest('a[href^="#/"]'); if (!a || !Sesi.token) return; var id = a.getAttribute('href').slice(2).split(/[?\/]/)[0], d = MR.Router.def(id); if (!d || !d.muat || Date.now() - (niat[id] || 0) < 30000) return; niat[id] = Date.now(); Data.prefetch(d.muat({}), true); }, { passive: true }); });
-      // polling adaptif: ≤ 1 panggilan/menit, hanya saat tab terlihat
-      var aktifPada = Date.now(), terakhir = Date.now();
-      ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (ev) { W.addEventListener(ev, function () { aktifPada = Date.now(); }, { passive: true }); });
-      setInterval(function () { if (!Sesi.token || !aplikasi || D.visibilityState !== 'visible') return; var jarak = Date.now() - aktifPada > 120000 ? 180000 : 60000; if (Date.now() - terakhir < jarak) return; terakhir = Date.now(); App.segarBoot(); }, 15000);
+      // Perubahan data dideteksi real time oleh Live (cek ringan tiap beberapa detik).
+      // Boot tetap disegarkan tiap 5 menit saat tab terlihat (waktu "sinkron terakhir", lencana).
+      var terakhir = Date.now();
+      setInterval(function () { if (!Sesi.token || !aplikasi || D.visibilityState !== 'visible') return; if (Date.now() - terakhir < 300000) return; terakhir = Date.now(); App.segarBoot(); }, 15000);
       MR.mulai({ sw: !W.DEMO_ARTIFACT, siapkan: App.siapkan });
     },
     siapkan: function () {
@@ -242,8 +242,51 @@
       });
     }
   };
+  /* ---------- Real time (pola YukBanyuwangi): cek ringan live.cek tiap jeda_live detik (bawaan 4) ----------
+     · ver berubah (ada yang menulis data) → data halaman yang tampil diminta ulang di latar, digambar ulang bila beda
+     · spreadsheet sumber berubah (waktu ubah berkas) → sinkron.otomatis untuk sumber itu saja, lalu cek lagi
+     · tab tersembunyi: tiap 45 dtk; gagal jaringan: tiap 15 dtk; kembali terlihat / online: langsung cek */
+  var Live = App.Live = {
+    ver: '', timer: null, sibuk: false, sinkron: false, gagal: 0, jalan: false,
+    jeda: function () {
+      if (D.visibilityState !== 'visible') return 45000;
+      if (this.gagal) return 15000;
+      return Math.min(60, Math.max(3, +((Sesi.boot || {}).setting || {}).jeda_live || 4)) * 1000;
+    },
+    mulai: function () {
+      var self = this; this.henti(); this.jalan = true; this.ver = (Sesi.boot && Sesi.boot.dv) || '';
+      var loop = function () { if (!self.jalan) return; self.cek().then(function () { if (!self.jalan) return; clearTimeout(self.timer); self.timer = setTimeout(loop, self.jeda()); }); };
+      this.timer = setTimeout(loop, 1500);
+      if (!this._pasang) {
+        this._pasang = true;
+        D.addEventListener('visibilitychange', function () { if (D.visibilityState === 'visible' && Live.jalan) Live.cek(); });
+        W.addEventListener('online', function () { if (Live.jalan) Live.cek(); });
+      }
+    },
+    henti: function () { this.jalan = false; clearTimeout(this.timer); this.timer = null; },
+    cek: function () {
+      var self = this;
+      if (!this.jalan || !Sesi.token || !aplikasi || this.sibuk) return Promise.resolve();
+      this.sibuk = true;
+      return API.panggil('live.cek', {}, { diam: true, batasMs: 15000 }).then(function (r) {
+        self.sibuk = false; self.gagal = 0; r = r || {};
+        if (r.perluToken) App.segarBoot();
+        if (!self.ver) self.ver = r.ver;
+        else if (r.ver && r.ver !== self.ver) { self.ver = r.ver; Data.segarkanHalaman(); App.segarBoot(); }
+        var src = r.src || {};
+        if (src.berubah && src.berubah.length && !src.jalan && !self.sinkron) self.sinkronkan();
+      }, function () { self.sibuk = false; self.gagal++; });
+    },
+    sinkronkan: function () {
+      var self = this; self.sinkron = true; App.perbaruiLencana();
+      API.panggil('sinkron.otomatis', {}, { diam: true, tanpaEpoch: true, batasMs: 330000 }).then(function (r) {
+        self.sinkron = false; App.perbaruiLencana(); if (r && r.jalan) { App.segarBoot(); self.cek(); }
+      }, function () { self.sinkron = false; App.perbaruiLencana(); });
+    }
+  };
+
   /* Versi berkas frontend ini; diperbarui otomatis oleh build/versi.sh bersama sw.js dan ?v=. */
-  var VERSI_FRONTEND = '2.3.2';
+  var VERSI_FRONTEND = '2.4.0';
   function CC_VERSI() { return (Sesi.boot && Sesi.boot.versi) || API.versiServer || VERSI_FRONTEND; }
   /* Frontend di GitHub Pages/Vercel dan backend Apps Script di-deploy terpisah, jadi keduanya
      bisa berbeda versi tanpa error apa pun — fitur baru lalu tampak "gagal" diam-diam. */

@@ -88,8 +88,8 @@ CC.aksi('auth.boot', {
     var M = CC.h.M(), S = M.S;
     var menu = CC.MENU.filter(function (m) { return m.roles.indexOf(me.peran) > -1; }).map(function (m) { return m.id; });
     return {
-      me: me, menu: menu, versi: CC.VERSI,
-      setting: { mode: S.mode, input_aplikasi: S.input_aplikasi, tanggal_acuan: S.tanggal_acuan, hariIni: M.hariIni, interval_sinkron: +S.interval_sinkron || 30, jendela: +S.jendela_dashboard || 7, wa_supervisor: S.wa_supervisor, nama_instansi: S.nama_instansi, aturan_alokasi: S.aturan_alokasi, tahun: S.tahun_data, jarak: M.jarakBawaan, template: M.templateBawaan },
+      me: me, menu: menu, versi: CC.VERSI, dv: CC.env.versiData ? CC.env.versiData() : '',
+      setting: { mode: S.mode, input_aplikasi: S.input_aplikasi, tanggal_acuan: S.tanggal_acuan, hariIni: M.hariIni, interval_sinkron: +S.interval_sinkron || 30, jeda_live: Math.min(60, Math.max(3, +S.jeda_live || 4)), jendela: +S.jendela_dashboard || 7, wa_supervisor: S.wa_supervisor, nama_instansi: S.nama_instansi, aturan_alokasi: S.aturan_alokasi, tahun: S.tahun_data, jarak: M.jarakBawaan, template: M.templateBawaan },
       namaJadwal: CC.u.unik(M.keb.map(function (k) { return k.nama; }).concat(db0().all('Project_Template').map(function (t) { return t.nama_di_jadwal; }))).sort(),
       ref: {
         medium: db0().all('Medium_Master').filter(function (m) { return CC.u.bool(m.aktif); }).map(function (m) { return { kode: m.id, nama: m.kode_bets + ' · ' + m.nama }; }),
@@ -531,6 +531,20 @@ CC.aksi('admin.data', {
 /* C. TULIS                                                               */
 /* ===================================================================== */
 CC.aksi('sinkron.jalankan', { roles: CC.PENULIS, fn: function (ctx, p) { return CC.sinkron.jalankan(ctx, p); } });
+/* Real time: dipanggil aplikasi (peran apa pun) saat cek ringan melihat spreadsheet sumber berubah.
+   Hanya membaca sumber yang berubah, satu sinkron dalam satu waktu (penjaga di env), tercatat sebagai "otomatis". */
+CC.aksi('sinkron.otomatis', {
+  roles: CC.SEMUA,
+  fn: function () {
+    var S = CC.setting(); if (S.mode !== 'trial') return { jalan: false, alasan: 'golive' };
+    var c = CC.sinkron.perluSinkron(S, true); if (!c.berubah.length) return { jalan: false };
+    if (CC.env.sinkronMulai && !CC.env.sinkronMulai()) return { jalan: false, alasan: 'sedang berjalan' };
+    try {
+      var r = CC.sinkron.jalankan({ user: null, pelaku: 'otomatis' }, { sumber: c.berubah, otomatis: true });
+      return { jalan: true, sumber: c.berubah, status: r.status, durasi: r.durasi, ubah: r.laporan.some(function (l) { return l.baru || l.berubah || l.hilang || l.kembali; }) };
+    } finally { if (CC.env.sinkronSelesai) CC.env.sinkronSelesai(); }
+  }
+});
 
 CC.aksi('trx.simpan', {
   roles: CC.PENULIS, tulis: true,
@@ -874,13 +888,16 @@ CC.aksi('stokawal.impor', {
       if (q === null || q < 0) e.push('Jumlah tidak valid');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(tg)) e.push('Tanggal hitung tidak valid');
       if (e.length) { lap.push({ baris: i + 1, kode: kd, status: 'ditolak', pesan: e.join('; ') }); return; }
-      valid.push({ id: CC.id('SA'), gedung: g, kode_material: kd, jumlah: q, satuan: M.material[kd].satuan, tanggal_hitung: tg, arr: u.t(r.arr), lokasi: u.t(r.lokasi), rak: u.t(r.rak), sumber: p.sumber || 'impor', sesi_opname_id: '', aktif: 'TRUE', dicatat_oleh: ctx.user.username, waktu: CC.sekarang() });
+      /* Opname bulanan: satu material bisa dihitung di beberapa ruangan pada hari berbeda; semuanya satu periode (bulan tab). */
+      var periode = p.sumber === 'opname_sheet' ? (/^\d{4}-\d{2}$/.test(u.t(r.periode)) ? u.t(r.periode) : tg.slice(0, 7)) : '';
+      valid.push({ id: CC.id('SA'), gedung: g, kode_material: kd, jumlah: q, satuan: M.material[kd].satuan, tanggal_hitung: tg, arr: u.t(r.arr), lokasi: u.t(r.lokasi), rak: u.t(r.rak), sumber: p.sumber || 'impor', sesi_opname_id: '', aktif: 'TRUE', dicatat_oleh: ctx.user.username, waktu: CC.sekarang(), periode: periode });
       lap.push({ baris: i + 1, kode: kd, status: 'valid', g: g, q: q, tg: tg });
     });
     if (!dry && valid.length) {
-      // baris lama untuk gedung+kode+tanggal yang sama dinonaktifkan (impor ulang = ganti)
-      var kunci = {}; valid.forEach(function (v) { kunci[v.gedung + '|' + v.kode_material + '|' + v.tanggal_hitung] = 1; });
-      db.all('Stok_Awal').forEach(function (s) { if (u.bool(s.aktif) && kunci[s.gedung + '|' + s.kode_material + '|' + s.tanggal_hitung]) db.update('Stok_Awal', s.id, { aktif: 'FALSE' }); });
+      // baris lama untuk gedung+kode+tanggal yang sama dinonaktifkan (impor ulang = ganti);
+      // opname sheet: seluruh baris gedung+kode di periode yang sama diganti (tanggal/ruangan boleh berubah saat dibetulkan)
+      var kunci = {}; valid.forEach(function (v) { kunci[v.gedung + '|' + v.kode_material + '|' + v.tanggal_hitung] = 1; if (v.periode) kunci[v.gedung + '|' + v.kode_material + '|p:' + v.periode] = 1; });
+      db.all('Stok_Awal').forEach(function (s) { if (u.bool(s.aktif) && (kunci[s.gedung + '|' + s.kode_material + '|' + s.tanggal_hitung] || (u.t(s.periode) && kunci[s.gedung + '|' + s.kode_material + '|p:' + u.t(s.periode)]))) db.update('Stok_Awal', s.id, { aktif: 'FALSE' }); });
       db.insert('Stok_Awal', valid);
       CC.riwayat(ctx, 'stok_awal_' + (p.sumber || 'impor'), 'Stok_Awal', '', '', { baris: valid.length }, '');
     }
@@ -1071,7 +1088,7 @@ CC.aksi('mode.ubah', {
     throw CC.galat('VALIDATION', 'Mode tidak dikenal.');
   }
 });
-CC.SETTING_BOLEH = ['input_aplikasi', 'tanggal_acuan', 'tahun_data', 'id_sumber_transaksi', 'id_sumber_jadwal', 'id_sumber_opname', 'id_sumber_medium', 'interval_sinkron', 'ambang_masuk_tertinggal', 'ambang_ir_hari', 'jendela_dashboard', 'sesi_jam', 'pin_maks_gagal', 'pin_kunci_menit', 'jam_kerja', 'alias_tab', 'tanggal_ambigu', 'wa_supervisor', 'nama_instansi', 'jarak_tahap_bawaan'];
+CC.SETTING_BOLEH = ['input_aplikasi', 'tanggal_acuan', 'tahun_data', 'id_sumber_transaksi', 'id_sumber_jadwal', 'id_sumber_opname', 'id_sumber_medium', 'interval_sinkron', 'jeda_live', 'ambang_masuk_tertinggal', 'ambang_ir_hari', 'jendela_dashboard', 'sesi_jam', 'pin_maks_gagal', 'pin_kunci_menit', 'jam_kerja', 'alias_tab', 'tanggal_ambigu', 'wa_supervisor', 'nama_instansi', 'jarak_tahap_bawaan'];
 CC.aksi('setting.simpan', {
   roles: CC.ADMIN, tulis: true,
   fn: function (ctx, p) {
@@ -1083,6 +1100,7 @@ CC.aksi('setting.simpan', {
       if (k.indexOf('id_sumber_') === 0 && v) v = CC.sinkron.ambilId(v);
       if (k === 'alias_tab' || k === 'jarak_tahap_bawaan') { if (v && CC.u.json(v, null) === null) throw CC.galat('VALIDATION', k + ' harus JSON yang valid.'); }
       if (k === 'tanggal_acuan' && v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw CC.galat('VALIDATION', 'Tanggal acuan harus yyyy-mm-dd atau kosong.');
+      if (k === 'jeda_live' && !(+v >= 3 && +v <= 60)) throw CC.galat('VALIDATION', 'Cek perubahan real time harus 3–60 detik.');
       if (CC.setSetting(ctx, k, v)) { sebelum[k] = S[k]; sesudah[k] = v; n++; }
     });
     if (n) CC.riwayat(ctx, 'setting_ubah', 'Setting', Object.keys(sesudah).join(', '), sebelum, sesudah, p.alasan || '');

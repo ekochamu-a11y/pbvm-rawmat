@@ -12,7 +12,9 @@
   function ApiError(code, message, fields, extra) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; this.extra = extra || null; }
   ApiError.prototype = Object.create(Error.prototype);
   var BACA = {};
-  'auth.boot dash.data kesiapan.data project.list project.detail jadwal.data trx.list trx.detail validasi.data kualitas.data stoklokasi.data material.data bukustok.bulanan saldo.data opname.list opname.detail koneksi.data riwayat.list master.data admin.data cadangan.unduh ping'.split(' ').forEach(function (a) { BACA[a] = 1; });
+  /* Setiap aksi baca backend WAJIB terdaftar di sini. Aksi yang tidak terdaftar diperlakukan sebagai aksi tulis
+     (cache layar dibuang + _sesudah). ir.data, medium.data, opname.sumber sempat terlewat → menu macet (v2.4.0). */
+  'auth.boot dash.data kesiapan.data project.list project.detail jadwal.data trx.list trx.detail validasi.data kualitas.data stoklokasi.data material.data bukustok.bulanan saldo.data opname.list opname.detail opname.sumber ir.data medium.data koneksi.data riwayat.list master.data admin.data cadangan.unduh ping live.cek'.split(' ').forEach(function (a) { BACA[a] = 1; });
 
   var Sesi = {
     token: '', me: null, boot: null, uid: '',
@@ -32,9 +34,11 @@
       o = o || {};
       var self = this, req = { action: action, token: this.token, payload: payload || {} };
       if (!BACA[action] && action !== 'batch' && !o.tanpaEpoch && !/^auth\./.test(action) && !(action === 'sinkron.jalankan' && payload && payload.dryRun)) o.sesudah = Data.sesudahHalaman(o.sesudah);
-      if (o.sesudah) req.payload._sesudah = o.sesudah;
+      /* Salin payload: objek milik pemanggil bisa ikut tercatat di daftar _sesudah (lingkaran JSON). */
+      if (o.sesudah) req.payload = Object.assign({}, req.payload, { _sesudah: o.sesudah });
       if (!o.diam) MR.Muat.mulai();
-      return this._kirim(req, o, 0).then(function (res) {
+      var kirim; try { kirim = this._kirim(req, o, 0); } catch (x) { kirim = Promise.reject(x); }
+      return kirim.then(function (res) {
         if (!o.diam) MR.Muat.selesai();
         if (res.tokenBaru) Sesi.simpanToken(res.tokenBaru);
         if (res.ms != null) self.lastMs = res.ms; if (res.v) self.versiServer = res.v;
@@ -46,6 +50,7 @@
         }
         if (!BACA[action] && action !== 'batch' && action !== 'sinkron.jalankan' && !o.tanpaEpoch) Data.setelahTulis(o.sesudah, res.sesudah);
         if (action === 'sinkron.jalankan' && !(payload && payload.dryRun)) Data.setelahTulis(o.sesudah, res.sesudah);
+        if (res.dv && W.App && W.App.Live) W.App.Live.ver = res.dv;   // layar sudah memuat data versi ini (lewat _sesudah)
         return o.lengkap ? res : res.data;
       }, function (err) {
         if (!o.diam) MR.Muat.selesai();
@@ -143,6 +148,12 @@
       this.epoch++; var c = this.c, self = this;
       Object.keys(c).forEach(function (k) { c[k].basi = true; c[k].tulis = true; });
       (hasil || []).forEach(function (r, i) { var q = minta && minta[i]; if (r && r.ok && q) self.c[self.kunci(q[0], q[1])] = { d: r.data, t: Date.now(), h: hashData(r.data) }; if (r && r.ok && q && q[0] === 'auth.boot' && W.App) W.App.terapkanBoot(r.data); });
+    },
+    /* Real time: versi data di server berubah → data halaman yang sedang tampil diminta ulang di latar
+       (satu batch); halaman digambar ulang hanya bila isinya memang berbeda. Data halaman lain cukup ditandai basi. */
+    segarkanHalaman: function () {
+      var self = this; Object.keys(this.c).forEach(function (k) { self.c[k].basi = true; });
+      this.kini.forEach(function (x) { if (!self.inflight[x[2]]) self._jaringan(x[0], x[1], x[2], true); });
     },
     hapusSemua: function () { this.c = {}; this.inflight = {}; this.epoch++; try { sessionStorage.removeItem('swr_' + Sesi.uid); } catch (e) { } },
     prefetch: function (daftar, segera) {

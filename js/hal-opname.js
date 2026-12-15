@@ -33,7 +33,7 @@
       judul: 'Jadikan stok awal dari sheet opname', lebar: true,
       sub: 'Sumber: ' + e(data.asal === 'sinkron' ? 'sinkron spreadsheet' : 'berkas yang diunggah') + (data.tab ? ' · tab "' + e(data.tab) + '"' : '') + (data.bulan.length ? ' · ' + e(data.bulan.join(', ')) : ''),
       isi: '<div class="baris-f bungkus" style="gap:8px;margin-bottom:12px">' + kartu(data.total, 'baris dibaca') + kartu(siap.length, 'siap disimpan', 'ok') + kartu(data.total - siap.length, 'perlu dicek', 'warn') + '</div>' +
-        '<p class="redup kecil-t">Baris yang siap menjadi <b>stok awal</b> pada tanggal opname masing-masing. Stok berjalan dihitung <b>stok awal + barang masuk − barang keluar setelah tanggal itu</b>; transaksi lama tidak diubah.' + (Object.keys(perG).length ? ' Per gedung: ' + e(Object.keys(perG).map(function (k) { return k + ' ' + perG[k]; }).join(', ')) + '.' : '') + '</p>' +
+        '<p class="redup kecil-t">Baris yang siap menjadi <b>stok awal</b>. Material yang dihitung di beberapa ruangan <b>dijumlahkan</b>, dan stok berjalan dihitung <b>stok awal + barang masuk − barang keluar setelah tanggal opname terakhirnya</b>; transaksi lama tidak diubah. Menyimpan ulang bulan yang sama mengganti hasil sebelumnya, tidak menambah.' + (Object.keys(perG).length ? ' Per gedung: ' + e(Object.keys(perG).map(function (k) { return k + ' ' + perG[k]; }).join(', ')) + '.' : '') + '</p>' +
         '<div class="tabel-wadah jeda-k" style="max-height:46vh"><table class="tabel"><thead><tr><th>Tanggal</th><th>Gedung</th><th>Item</th><th>Dipetakan ke</th><th class="n">Jumlah</th><th>Catatan</th></tr></thead><tbody>' +
         rows.slice(0, 200).map(function (r) {
           return '<tr' + (r.siap ? '' : ' style="opacity:.62"') + '><td>' + e(r.tg || '—') + '</td><td>' + e(r.gl || '—') + '</td><td><b>' + e((r.nama || '').slice(0, 54)) + '</b><small>' + e(r.kode || r.kodeLama || '') + (r.rak ? ' · rak ' + e(r.rak) : '') + '</small></td>' +
@@ -45,7 +45,7 @@
     m.el.querySelector('[data-ok]').onclick = function () {
       var t = this;
       UI.kerja(t, function () {
-        return T('stokawal.impor', { sumber: 'opname_sheet', rows: siap.map(function (r) { return { gedung: r.g, kode: r.kodeApp, jumlah: r.q, tanggal_hitung: r.tg, arr: r.arr, lokasi: r.gudang, rak: r.rak }; }) });
+        return T('stokawal.impor', { sumber: 'opname_sheet', rows: siap.map(function (r) { return { gedung: r.g, kode: r.kodeApp, jumlah: r.q, tanggal_hitung: r.tg, arr: r.arr, lokasi: r.gudang, rak: r.rak, periode: r.bulan }; }) });
       }).then(function (lap) {
         m.tutup();
         UI.toast((lap.valid || siap.length) + ' baris tersimpan sebagai stok awal.' + (lap.ditolak ? ' ' + lap.ditolak + ' ditolak server.' : ''), 'ok', { durasi: 8000 });
@@ -150,6 +150,7 @@
       if (ctx.basi()) return;
       var s = d.sesi, tulis = UIX.bolehTulis(), admin = UIX.admin(), draf = s.status === 'draf' && tulis;
       var ubah = {}, tambah = [];
+      ctx.kotor = function () { return Object.keys(ubah).length + tambah.length > 0; };   // hitungan belum disimpan: jangan digambar ulang otomatis
       var grup = {}; d.baris.forEach(function (b) { (grup[b.kd] = grup[b.kd] || []).push(b); });
       function fisikDari(b) { return ubah[b.id] !== undefined ? ubah[b.id] : b.fisik; }
       function hitungGrup(kd) { var g = grup[kd], ada = false, jml = 0; g.forEach(function (b) { var v = fisikDari(b); if (v !== null && v !== '' && v !== undefined) { ada = true; jml += +v; } }); return ada ? jml : null; }

@@ -233,7 +233,9 @@ CC.model = {
     var perKunci = u.kelompok(awalRows, function (s) { return s.gedung + '|' + s.kode_material; });
     Object.keys(perKunci).forEach(function (k) {
       var arr = perKunci[k], maxT = arr.map(function (s) { return s.tanggal_hitung; }).sort().pop();
-      var pakai = arr.filter(function (s) { return s.tanggal_hitung === maxT; });
+      var per = arr.filter(function (s) { return s.tanggal_hitung === maxT && u.t(s.periode); }).map(function (s) { return u.t(s.periode); }).sort().pop() || '';
+      /* Baris opname sheet satu periode (beberapa ruangan, beda hari) dijumlah semua; selain itu hanya baris bertanggal terakhir. */
+      var pakai = arr.filter(function (s) { return per ? u.t(s.periode) === per : s.tanggal_hitung === maxT; });
       M.awal[k] = { tgl: maxT, jumlah: pakai.reduce(function (a, s) { return a + (u.num(s.jumlah) || 0); }, 0), rinci: pakai.map(function (s) { return { arr: s.arr, lok: s.lokasi, rak: s.rak, q: u.num(s.jumlah) || 0, sumber: s.sumber, id: s.id }; }), oleh: pakai[0].dicatat_oleh };
     });
     M.mutasi = {};
